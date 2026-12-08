@@ -410,6 +410,7 @@ html.lenis, html.lenis body { height: auto; }
   & .pj__media { display: grid; gap: 16px; margin-top: 18px; }
   & .pj__media > div { border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); }
   & .pj__media img { width: 100%; display: block; }
+  & .pj__media video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; }
   & .pj__media iframe { width: 100%; aspect-ratio: 16 / 9; display: block; border: 0; }
   & .pj__main { display: flex; flex-direction: column; gap: 24px; }
   & .pj__side { display: flex; flex-direction: column; gap: 16px; align-self: start; }

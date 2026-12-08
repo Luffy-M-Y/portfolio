@@ -10,6 +10,10 @@ function isYouTube(url: string) {
   return url.includes("youtube.com") || url.includes("youtu.be");
 }
 
+function isVideoFile(url: string) {
+  return url.includes("/video/upload/") || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
+}
+
 export default function ProjectView({ project }: { project: Project }) {
   const media: string[] = project.media ?? [];
   const done = project.status === "completed";
@@ -73,6 +77,10 @@ export default function ProjectView({ project }: { project: Project }) {
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                             allowFullScreen
                           />
+                        </div>
+                      ) : isVideoFile(url) ? (
+                        <div key={i}>
+                          <video src={url} controls playsInline preload="metadata" aria-label={`${project.title} — vidéo ${i + 1}`} />
                         </div>
                       ) : (
                         <div key={i}><img src={url} alt={`${project.title} — ${i + 1}`} loading="lazy" /></div>
