@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import { Geist, Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import "./editorial.css";
 
 const geist = Geist({ subsets: ["latin"] });
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
+const display = Space_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-display" });
 const sans = Inter({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
@@ -19,8 +19,8 @@ const motionScript = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').mat
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${serif.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
-      <body className={`${geist.className} bg-[#0b0a09] text-white antialiased`}>
+    <html lang="fr" className={`${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <body className={`${geist.className} bg-[#0f0f0f] text-white antialiased`}>
         <Script id="motion-flag" strategy="beforeInteractive">{motionScript}</Script>
         {children}
       </body>

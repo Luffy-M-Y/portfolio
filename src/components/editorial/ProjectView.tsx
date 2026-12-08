@@ -17,92 +17,87 @@ export default function ProjectView({ project }: { project: Project }) {
   return (
     <div className="ed">
       <header className="header">
-        <Link href="/" className="brand" aria-label="M-Y_DIG, accueil">M-Y<i>_</i>DIG</Link>
-        <Link href="/#projets" className="back" data-hover>
-          <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-          <span>Tous les projets</span>
+        <Link href="/" className="brand" aria-label="M-Y_DIG, accueil"><span className="brand__mark" aria-hidden="true">MY</span><span>M-Y<i>_</i>DIG</span></Link>
+        <Link href="/#projets" className="pj__back">
+          <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+          Tous les projets
         </Link>
       </header>
 
       <main className="pj">
-        <div className="pj__badges">
-          <span className="chip" style={{ color: done ? "var(--done)" : "var(--wip)" }}>{done ? "Terminé" : "En cours"}</span>
-          <span className="chip">{project.type === "personal" ? "Personnel" : "Académique"}</span>
-        </div>
-
-        <h1 className="pj__title">{project.title}</h1>
-        <p className="pj__lead">{project.description}</p>
-
-        {(project.github_url || project.demo_url) && (
-          <div className="pj__cta">
-            {project.demo_url && (
-              <a href={project.demo_url} target="_blank" rel="noopener noreferrer" className="btn btn--light"><span>Voir la démo</span></a>
-            )}
-            {project.github_url && (
-              <a href={project.github_url} target="_blank" rel="noopener noreferrer" className="btn btn--ghost"><span>Voir le code</span></a>
-            )}
-          </div>
-        )}
-
-        {project.image_url && (
-          <div className="pj__cover">
-            <img src={project.image_url} alt={project.title} />
-          </div>
-        )}
-
-        <div className="pj__grid">
-          <div>
-            {project.long_description && (
-              <section>
-                <span className="label"><i>(01)</i> À propos du projet</span>
-                <p className="pj__body">{project.long_description}</p>
-              </section>
-            )}
-
-            {media.length > 0 && (
-              <section style={{ marginTop: project.long_description ? 64 : 0 }}>
-                <span className="label"><i>(02)</i> Galerie</span>
-                <div className="pj__media">
-                  {media.map((url, i) =>
-                    isYouTube(url) ? (
-                      <div key={i}>
-                        <iframe
-                          src={`https://www.youtube.com/embed/${getYouTubeId(url)}`}
-                          title={`${project.title} — vidéo ${i + 1}`}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        />
-                      </div>
-                    ) : (
-                      <div key={i}>
-                        <img src={url} alt={`${project.title} — ${i + 1}`} loading="lazy" />
-                      </div>
-                    )
-                  )}
-                </div>
-              </section>
-            )}
+        <div className="wrap">
+          <div className="pj__badges">
+            <span className={`chip${done ? "" : " wip"}`}><i />{done ? "Terminé" : "En cours"}</span>
+            <span className="chip">{project.type === "personal" ? "Projet personnel" : "Projet académique"}</span>
           </div>
 
-          <aside className="pj__side">
-            <div>
-              <span className="label">Technologies</span>
-              <div className="pj__badges" style={{ margin: 0 }}>
-                {project.technologies.map((tech) => (<span key={tech} className="chip">{tech}</span>))}
-              </div>
+          <h1 className="pj__title">{project.title}</h1>
+          <p className="lead pj__lead">{project.description}</p>
+
+          {(project.github_url || project.demo_url) && (
+            <div className="pj__cta">
+              {project.demo_url && (
+                <a href={project.demo_url} target="_blank" rel="noopener noreferrer" className="btn btn--ink"><span>Voir la démo</span>
+                  <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg></a>
+              )}
+              {project.github_url && (
+                <a href={project.github_url} target="_blank" rel="noopener noreferrer" className="btn btn--line"><span>Voir le code</span></a>
+              )}
             </div>
-            {project.created_at && (
-              <div>
-                <span className="label">Date</span>
-                <span className="pj__date">
-                  {new Date(project.created_at).toLocaleDateString("fr-FR", { year: "numeric", month: "long" })}
-                </span>
+          )}
+
+          {project.image_url && (
+            <div className="pj__cover">
+              <img src={project.image_url} alt={project.title} />
+            </div>
+          )}
+
+          <div className="pj__grid">
+            <div className="pj__main">
+              {project.long_description && (
+                <section className="pj__card">
+                  <span className="eyebrow">À propos du projet</span>
+                  <p className="pj__body">{project.long_description}</p>
+                </section>
+              )}
+              {media.length > 0 && (
+                <section className="pj__card">
+                  <span className="eyebrow">Galerie</span>
+                  <div className="pj__media">
+                    {media.map((url, i) =>
+                      isYouTube(url) ? (
+                        <div key={i}>
+                          <iframe
+                            src={`https://www.youtube.com/embed/${getYouTubeId(url)}`}
+                            title={`${project.title} — vidéo ${i + 1}`}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        </div>
+                      ) : (
+                        <div key={i}><img src={url} alt={`${project.title} — ${i + 1}`} loading="lazy" /></div>
+                      )
+                    )}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <aside className="pj__side">
+              <div className="pj__card">
+                <span className="eyebrow">Technologies</span>
+                <div className="tags">{project.technologies.map((t) => (<span key={t} className="tag">{t}</span>))}</div>
               </div>
-            )}
-          </aside>
+              {project.created_at && (
+                <div className="pj__card">
+                  <span className="eyebrow">Date</span>
+                  <span className="pj__date">{new Date(project.created_at).toLocaleDateString("fr-FR", { year: "numeric", month: "long" })}</span>
+                </div>
+              )}
+            </aside>
+          </div>
         </div>
       </main>
-      <div className="grain" aria-hidden="true" />
     </div>
   );
 }

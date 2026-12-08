@@ -1,17 +1,25 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import type { Project } from "@/components/ProjectCard";
 import type { Skill, TimelineItem, Settings } from "./page";
-import { useEditorialMotion, lenisRef, MOTION } from "@/components/editorial/useEditorialMotion";
+import { useEditorialMotion, useCarousel, lenisRef, MOTION } from "@/components/editorial/useEditorialMotion";
 
-const LEVEL_PCT: Record<string, number> = { "Avancé": 1, "Intermédiaire": 0.66, "Débutant": 0.33 };
+const LEVEL_DOTS: Record<string, number> = { "Avancé": 3, "Intermédiaire": 2, "Débutant": 1 };
 const DEFAULT_EMAIL = "manassey05@gmail.com";
+const WORDS = ["interfaces", "applications", "sites animés", "outils utiles"];
+const MIN_SLIDES = 8;
 
-const Arrow = () => (
-  <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+const Arrow = ({ d = "M5 12h14M13 6l6 6-6 6" }: { d?: string }) => (
+  <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
 );
+
+function Media({ p, i }: { p: Project; i: number }) {
+  return p.image_url
+    ? <img src={p.image_url} alt="" loading="lazy" draggable={false} />
+    : <span className={`art art-${i % 4}`}><b>{p.title.charAt(0)}</b></span>;
+}
 
 export default function HomeClient({ projects, skills, timeline, settings }: { projects: Project[]; skills: Skill[]; timeline: TimelineItem[]; settings: Settings }) {
   const root = useRef<HTMLDivElement>(null);
@@ -23,10 +31,12 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
   const bio = settings.bio || "J’apprends, je construis, je casse, je recommence — étudiant en développement web à l’ISCOM, Burkina Faso.";
 
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
-  const stackNames = skills.slice(0, 8).map((s) => s.name);
   const path = timeline.filter((t) => t.category === "Formation" || t.category === "Expérience");
   const langues = timeline.filter((t) => t.category === "Langues");
-  const statement = "Je suis en Licence de Développement Web à l’ISCOM. Je ne me contente pas des cours : chaque projet est une occasion de tester quelque chose de réel.";
+  const names = skills.map((s) => s.name);
+  const half = Math.ceil(names.length / 2);
+  const rowA = names.slice(0, half), rowB = names.slice(half).length ? names.slice(half) : names;
+  const deck = projects.slice(0, 3);
 
   return (
     <div className="ed" ref={root}>
@@ -34,200 +44,294 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
 
       {/* Intro */}
       <div className="loader" aria-hidden="true">
-        <div className="loader__inner">
-          <span className="loader__mark"><span>M-Y</span><span className="loader__dash" /><span>DIG</span></span>
-          <span className="loader__count"><span className="loader__num">0</span>%</span>
+        <div className="loader__name">
+          {"M-Y".split("").map((c, i) => (<span key={i}>{c}</span>))}
+          <span className="u">_</span>
+          {"DIG".split("").map((c, i) => (<span key={"d" + i}>{c}</span>))}
         </div>
+        <span className="loader__count"><span className="loader__num">0</span>%</span>
         <span className="loader__bar" />
       </div>
 
       <div className="cursor" aria-hidden="true"><span className="cursor__label" /></div>
+      <div className="cursor-dot" aria-hidden="true" />
 
       <Header available={available} />
 
       <main id="main">
-        {/* Hero */}
+        {/* ---------- Hero ---------- */}
         <section className="hero" id="top">
-          <div className="hero__glow" aria-hidden="true" />
+          <div className="blobs" aria-hidden="true"><span className="blob blob--1" /><span className="blob blob--2" /><span className="blob blob--3" /></div>
           <div className="hero__grid" aria-hidden="true" />
-          <div className="hero__top">
-            <span className="label" data-hero-fade>M-Y_DIG — P. Manassé YAMEOGO</span>
-            <span className="label" data-hero-fade>Burkina Faso</span>
-          </div>
-          <h1 className="hero__title" data-hero-title aria-label="Étudiant en développement web, en construction permanente.">
-            <span className="line-mask" aria-hidden="true"><span className="line">Étudiant en</span></span>
-            <span className="line-mask" aria-hidden="true"><span className="line">développement web,</span></span>
-            <span className="line-mask" aria-hidden="true"><span className="line line--indent"><em>en construction</em></span></span>
-            <span className="line-mask" aria-hidden="true"><span className="line">permanente.</span></span>
-          </h1>
-          <div className="hero__bottom">
-            <p className="hero__lead" data-hero-fade>{bio}</p>
-            <div className="hero__cta" data-hero-fade>
-              <a href="#projets" className="btn btn--light" data-magnetic><span>Voir mes projets</span>
-                <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7" /></svg></a>
-              <a href="#contact" className="btn btn--ghost" data-magnetic><span>Me contacter</span></a>
-              {settings.cv_url && (
-                <a href={settings.cv_url} target="_blank" rel="noopener noreferrer" download className="btn btn--ghost" data-magnetic><span>Télécharger le CV</span></a>
-              )}
+          <div className="wrap hero__inner">
+            <div>
+              <span className="hero__badge" data-hero-fade><b>{available ? "Disponible" : "En formation"}</b>P. Manassé YAMEOGO · Développeur web</span>
+              <h1 className="hero__title" aria-label={`Je conçois des ${WORDS[0]} qui ont du caractère.`}>
+                <span className="row" data-hero-row aria-hidden="true"><span>Je conçois des</span></span>
+                <span className="row" data-hero-row aria-hidden="true">
+                  <span className="rotator">{WORDS.map((w) => (<span key={w}>{w}</span>))}</span>
+                </span>
+                <span className="row" data-hero-row aria-hidden="true"><span>qui ont du caractère.</span></span>
+              </h1>
+              <p className="lead hero__lead" data-hero-fade>{bio}</p>
+              <div className="hero__cta" data-hero-fade>
+                <a href="#projets" className="btn btn--ink" data-magnetic><span>Voir mes projets</span><Arrow /></a>
+                <a href="#contact" className="btn btn--line" data-magnetic><span>Me contacter</span></a>
+              </div>
+              <div className="hero__meta" data-hero-fade>
+                <div><strong>Licence Dév. Web</strong>ISCOM</div>
+                <div><strong>Burkina Faso</strong>Basé à</div>
+                <div><strong>{projects.length} projet{projects.length > 1 ? "s" : ""}</strong>En ligne ici</div>
+              </div>
             </div>
-            <div className="scroll-cue" data-hero-fade aria-hidden="true"><span>Défiler</span><i /></div>
+
+            <div className="deck" aria-hidden="true">
+              <div className="deck__stage">
+                {(deck.length ? deck : [null, null, null]).map((p, i) => (
+                  <figure className="deck__card" key={p?.id ?? i}>
+                    <div className="deck__img">{p ? <Media p={p} i={i} /> : <span className={`art art-${i}`}><b>M-Y</b></span>}</div>
+                    <figcaption className="deck__cap">{p ? p.title : "Bientôt"}<span>{p ? (p.status === "completed" ? "Terminé" : "En cours") : "Projet"}</span></figcaption>
+                  </figure>
+                ))}
+              </div>
+              <span className="deck__chip deck__chip--a"><i />Front-end & back-end</span>
+              <span className="deck__chip deck__chip--b"><i />Animé avec soin</span>
+            </div>
           </div>
         </section>
 
-        {/* Bandeau */}
-        {stackNames.length > 0 && (
-          <div className="marquee" aria-label={`Compétences : ${stackNames.join(", ")}`}>
-            <div className="marquee__track" aria-hidden="true">
-              {[0, 1].map((g) => (
-                <div className="marquee__group" key={g}>
-                  {stackNames.map((n) => (<span key={n + g}>{n}</span>))}
-                  <b>✦</b>
-                </div>
-              ))}
-            </div>
+        {/* ---------- Bandeau de compétences ---------- */}
+        {names.length > 0 && (
+          <div className="marquee" aria-label={`Compétences : ${names.join(", ")}`}>
+            {[rowA, rowB].map((row, r) => (
+              <div className={`marquee__row${r ? " marquee__row--rev" : ""}`} aria-hidden="true" key={r}>
+                {[0, 1].map((g) => (
+                  <div className="marquee__group" key={g}>
+                    {[...row, ...row].map((n, k) => (<span className="marquee__item" key={n + k}><i />{n}</span>))}
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Profil */}
-        <section className="section" id="profil">
-          <div className="section__head">
-            <span className="label"><i>(01)</i> À propos</span>
-          </div>
-          <p className="profil__statement" data-words>
-            {statement.split(" ").map((w, i) => (<span className="w" key={i}>{w} </span>))}
-          </p>
-          <div className="profil__cols">
-            <div className="profil__text" data-reveal>
-              <p>Back-end, front-end, bases de données, déploiement&nbsp;: j&apos;aime comprendre comment les pièces s&apos;assemblent.</p>
-              <p>Un étudiant qui construit des choses concrètes, et qui les met en ligne.</p>
+        {/* ---------- Projets : carrousel ---------- */}
+        <section className="section projects" id="projets">
+          <div className="wrap section__head">
+            <div>
+              <span className="eyebrow" data-reveal>Projets réalisés</span>
+              <h2 className="h2" data-reveal>Ce que j&apos;ai <em>construit</em></h2>
             </div>
-            <ul className="facts" data-reveal>
-              <li><strong>Licence Développement Web</strong><span>ISCOM</span></li>
-              <li><strong>Burkina Faso</strong><span>Afrique de l&apos;Ouest</span></li>
-              <li><strong>Web &amp; logiciel</strong><span>Spécialité</span></li>
-              {langues.map((l) => (<li key={l.id}><strong>{l.title}</strong><span>{l.subtitle}</span></li>))}
-            </ul>
+            <p className="lead" data-reveal>Glissez, utilisez les flèches ou le clavier pour passer d&apos;un projet à l&apos;autre. Cliquez sur la carte centrale pour ouvrir le projet.</p>
+          </div>
+          {projects.length === 0
+            ? <p className="wrap lead">Les projets arrivent bientôt…</p>
+            : <Carousel projects={projects} />}
+        </section>
+
+        {/* ---------- À propos ---------- */}
+        <section className="section" id="profil">
+          <div className="wrap">
+            <div className="section__head">
+              <div>
+                <span className="eyebrow" data-reveal>À propos</span>
+                <h2 className="h2" data-reveal>Un étudiant qui construit <em>des choses concrètes</em></h2>
+              </div>
+            </div>
+            <div className="bento">
+              <article className="tile tile--bio" data-reveal>
+                <span className="tile__orb" aria-hidden="true" />
+                <span className="tile__label">Qui je suis</span>
+                <p className="tile__big">Je suis en Licence de Développement Web à l&apos;ISCOM. <em>Chaque projet est une occasion de tester quelque chose de réel.</em></p>
+                <p>Back-end, front-end, bases de données, déploiement&nbsp;: j&apos;aime comprendre comment les pièces s&apos;assemblent.</p>
+              </article>
+              <article className="tile" data-reveal>
+                <span className="tile__label">Formation</span>
+                <p className="tile__big">Licence Développement Web</p>
+                <p>ISCOM</p>
+              </article>
+              <article className="tile tile--accent" data-reveal>
+                <span className="globe" aria-hidden="true" />
+                <span className="tile__label">Basé au</span>
+                <p className="tile__big">Burkina Faso</p>
+              </article>
+              <article className="tile" data-reveal>
+                <span className="tile__label">Spécialité</span>
+                <p className="tile__big">Web &amp; logiciel</p>
+                <p>Du prototype à la mise en ligne.</p>
+              </article>
+              {langues.length > 0 && (
+                <article className="tile" data-reveal>
+                  <span className="tile__label">Langues</span>
+                  <ul className="langs">
+                    {langues.map((l) => (<li key={l.id}><strong>{l.title}</strong><span>{l.subtitle}</span></li>))}
+                  </ul>
+                </article>
+              )}
+            </div>
           </div>
         </section>
 
-        {/* Projets */}
-        <section className="section" id="projets">
-          <div className="section__head">
-            <span className="label"><i>(02)</i> Projets</span>
-            <h2 className="section__title" data-split>Ce que j&apos;ai <em>construit</em></h2>
-          </div>
-          {projects.length === 0 ? (
-            <p className="empty">Les projets arrivent bientôt…</p>
-          ) : (
-            <ol className="works">
-              {projects.map((p, i) => (
-                <li className="work" data-index={i} key={p.id} data-reveal>
-                  <Link href={`/projects/${p.id}`} className="work__link" data-cursor="Voir">
-                    <span className="work__num">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="work__body">
-                      <span className="work__title">{p.title}</span>
-                      <span className="work__desc">{p.description}</span>
-                      <span className="work__tags">
-                      <i className={p.status === "completed" ? "st-done" : "st-wip"}>{p.status === "completed" ? "Terminé" : "En cours"}</i>
-                        {p.technologies.slice(0, 4).map((t) => (<i key={t}>{t}</i>))}
-                      </span>
-                    </span>
-                    <span className={`work__thumb${p.image_url ? "" : ` is-art art-${i % 3}`}`} aria-hidden="true">
-                      {p.image_url
-                        ? <img src={p.image_url} alt="" loading="lazy" />
-                        : <span>{p.title.charAt(0)}</span>}
-                    </span>
-                    <span className="work__arrow" aria-hidden="true"><Arrow /></span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        {/* Parcours */}
+        {/* ---------- Parcours ---------- */}
         {path.length > 0 && (
-          <section className="parcours" id="parcours">
-            <div className="parcours__pin">
-              <div className="parcours__head">
-                <span className="label"><i>(03)</i> Parcours</span>
-                <h2 className="section__title" data-split>Mon chemin <em>jusqu&apos;ici</em></h2>
+          <section className="section" id="parcours" style={{ paddingTop: 0 }}>
+            <div className="wrap">
+              <div className="section__head">
+                <div>
+                  <span className="eyebrow" data-reveal>Parcours</span>
+                  <h2 className="h2" data-reveal>Mon chemin <em>jusqu&apos;ici</em></h2>
+                </div>
               </div>
-              <div className="rail">
-                <div className="rail__line" aria-hidden="true"><span className="rail__progress" /></div>
-                <ol className="rail__track">
-                  {path.map((t, i) => (
-                    <li key={t.id} className={`step${i === 0 ? " step--now" : ""}`} data-cat={t.category}>
-                      <span className="step__cat">{t.category}</span>
-                      <h3>{t.title}</h3>
-                      {t.subtitle && <p>{t.subtitle}</p>}
-                      {t.year && <span className="step__year">{t.year}</span>}
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              <ol className="timeline">
+                <span className="timeline__line" aria-hidden="true"><i /></span>
+                {path.map((t) => (
+                  <li className="tl" key={t.id} data-cat={t.category} data-reveal>
+                    <span className="tl__cat">{t.category}</span>
+                    <h3>{t.title}</h3>
+                    {t.subtitle && <p>{t.subtitle}</p>}
+                    {t.year && <span className="tl__year">{t.year}</span>}
+                  </li>
+                ))}
+              </ol>
             </div>
           </section>
         )}
 
-        {/* Compétences */}
-        <section className="section" id="competences">
-          <div className="section__head">
-            <span className="label"><i>(04)</i> Compétences</span>
-            <h2 className="section__title" data-split>Ce que je <em>sais faire</em></h2>
-          </div>
-          <div className="skills">
-            {domains.map((d) => (
-              <div className="skills__domain" key={d} data-reveal>
-                <h3 className="label">{d}</h3>
-                <ul className="skills__list">
-                  {skills.filter((s) => s.domain === d).map((s) => (
-                    <li className="skill" key={s.id}>
-                      <strong>{s.name}</strong>
-                      <span className="skill__lvl">{s.level}</span>
-                      <span className="skill__bar" aria-hidden="true"><i style={{ transform: `scaleX(${LEVEL_PCT[s.level] ?? 0.33})` }} /></span>
-                    </li>
-                  ))}
-                </ul>
+        {/* ---------- Compétences ---------- */}
+        <section className="section" id="competences" style={{ paddingTop: 0 }}>
+          <div className="wrap">
+            <div className="section__head">
+              <div>
+                <span className="eyebrow" data-reveal>Compétences</span>
+                <h2 className="h2" data-reveal>Ce que je <em>sais faire</em></h2>
               </div>
-            ))}
+            </div>
+            <div className="skills">
+              {domains.map((d) => {
+                const list = skills.filter((s) => s.domain === d);
+                return (
+                  <article className="skillcard" key={d} data-reveal>
+                    <h3>{d}<span>{String(list.length).padStart(2, "0")}</span></h3>
+                    <ul>
+                      {list.map((s) => {
+                        const n = LEVEL_DOTS[s.level] ?? 1;
+                        return (
+                          <li className="skill" key={s.id}>
+                            <span>{s.name}</span>
+                            <span className="dots" role="img" aria-label={s.level}>
+                              {[1, 2, 3].map((k) => (<i key={k} className={k <= n ? "on" : ""} />))}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        {/* Contact */}
-        <section className="section contact" id="contact">
-          <span className="label"><i>(05)</i> Contact</span>
-          <h2 className="contact__title" data-split>Vous avez un projet&nbsp;? <em>Parlons-en.</em></h2>
-          <p className="contact__lead" data-reveal>Que ce soit pour collaborer, poser une question ou juste échanger&nbsp;: je réponds.</p>
-          <div className="contact__row">
-            <a href={`mailto:${email}`} className="contact__orb" data-magnetic data-cursor="Écrire">
-              <span>Écrire<br />un message</span>
-            </a>
-            <ul className="contact__links">
-              <li><a href={`mailto:${email}`} data-hover><span>{email}</span><Arrow /></a></li>
-              <li><a href={github} target="_blank" rel="noopener noreferrer" data-hover><span>GitHub</span><Arrow /></a></li>
-              {settings.cv_url && (
-                <li><a href={settings.cv_url} target="_blank" rel="noopener noreferrer" data-hover><span>Curriculum vitæ</span><Arrow /></a></li>
-              )}
-            </ul>
+        {/* ---------- Contact ---------- */}
+        <section className="section" id="contact" style={{ paddingTop: 0 }}>
+          <div className="wrap">
+            <div className="cta" data-reveal>
+              <span className="cta__glow" aria-hidden="true" />
+              <span className="eyebrow">Contact</span>
+              <h2 className="cta__title">Un projet en tête&nbsp;? <em>Parlons-en.</em></h2>
+              <p>Que ce soit pour collaborer, poser une question ou juste échanger&nbsp;: je réponds.</p>
+              <ContactActions email={email} github={github} cv={settings.cv_url} />
+            </div>
           </div>
         </section>
       </main>
 
       <footer className="footer">
-        <div className="footer__big" aria-hidden="true">M-Y<i>_</i>DIG</div>
-        <div className="footer__row">
-          <span>© {new Date().getFullYear()} P. Manassé YAMEOGO · M-Y_DIG</span>
-          <span>Burkina Faso</span>
-          <a href="#top" data-hover><span>Haut de page ↑</span></a>
+        <div className="wrap footer__row">
+          <span className="footer__brand">M-Y<i>_</i>DIG</span>
+          <span>© {new Date().getFullYear()} P. Manassé YAMEOGO · Burkina Faso</span>
+          <span style={{ display: "flex", gap: 20 }}>
+            <a href={github} target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="#top">Haut de page ↑</a>
+          </span>
         </div>
       </footer>
-
-      <div className="grain" aria-hidden="true" />
     </div>
   );
 }
 
+/* ---------- Carrousel ---------- */
+function Carousel({ projects }: { projects: Project[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const countRef = useRef<HTMLElement>(null);
+  const liveRef = useRef<HTMLParagraphElement>(null);
+  const n = projects.length;
+  const reps = Math.max(1, Math.ceil(MIN_SLIDES / n));
+  const slides = Array.from({ length: n * reps }, (_, k) => ({ p: projects[k % n], i: k % n, clone: k >= n }));
+
+  const onChange = useCallback((i: number) => {
+    if (countRef.current) countRef.current.textContent = String(i + 1).padStart(2, "0");
+    if (liveRef.current) liveRef.current.textContent = `Projet ${i + 1} sur ${n} : ${projects[i].title}`;
+  }, [n, projects]);
+  useCarousel(ref, n, onChange);
+
+  return (
+    <div className="carousel" ref={ref} role="region" aria-roledescription="carrousel" aria-label="Projets réalisés" tabIndex={0}>
+      <div className="carousel__viewport" data-cursor="Glisser">
+        {slides.map(({ p, i, clone }, k) => (
+          <article className="slide" key={k} data-clone={clone ? "" : undefined} aria-hidden={clone || undefined}>
+            <Link href={`/projects/${p.id}`} className="slide__link" draggable={false} tabIndex={clone ? -1 : 0} data-cursor="Ouvrir">
+              <div className="slide__media">
+                <span className={`slide__status${p.status === "completed" ? "" : " wip"}`}><i />{p.status === "completed" ? "Terminé" : "En cours"}</span>
+                <Media p={p} i={i} />
+              </div>
+              <div className="slide__body">
+                <div className="slide__top">
+                  <span className="slide__num">{String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span>
+                  <span className="slide__go" aria-hidden="true"><Arrow d="M7 17 17 7M8 7h9v9" /></span>
+                </div>
+                <h3 className="slide__title">{p.title}</h3>
+                <p className="slide__desc">{p.description}</p>
+                <div className="slide__tags">{p.technologies.slice(0, 4).map((t) => (<span className="tag" key={t}>{t}</span>))}</div>
+              </div>
+            </Link>
+          </article>
+        ))}
+      </div>
+      <div className="wrap carousel__bar">
+        <div className="carousel__info">
+          <span className="carousel__count"><b ref={countRef}>01</b> / {String(n).padStart(2, "0")}</span>
+          <span className="carousel__progress" aria-hidden="true"><i /></span>
+          <span className="carousel__hint">Glissez ou utilisez ← →</span>
+        </div>
+        <div className="carousel__ctrl">
+          <button className="ctrl" data-prev aria-label="Projet précédent"><Arrow d="M19 12H5M11 6l-6 6 6 6" /></button>
+          <button className="ctrl" data-next aria-label="Projet suivant"><Arrow /></button>
+        </div>
+      </div>
+      <p className="sr-only" aria-live="polite" ref={liveRef} />
+    </div>
+  );
+}
+
+/* ---------- Actions de contact ---------- */
+function ContactActions({ email, github, cv }: { email: string; github: string; cv?: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(email); setCopied(true); window.setTimeout(() => setCopied(false), 2200); } catch { /* presse-papiers indisponible */ }
+  };
+  return (
+    <div className="cta__actions">
+      <a href={`mailto:${email}`} className="btn btn--white" data-magnetic><span>Écrire un email</span><Arrow /></a>
+      <button type="button" className="btn btn--glass" onClick={copy}><span>{copied ? "Adresse copiée" : "Copier l'adresse"}</span></button>
+      <a href={github} target="_blank" rel="noopener noreferrer" className="btn btn--glass"><span>GitHub</span></a>
+      {cv && <a href={cv} target="_blank" rel="noopener noreferrer" className="btn btn--glass"><span>Mon CV</span></a>}
+      <span className="copy-ok" aria-live="polite">{copied ? email : ""}</span>
+    </div>
+  );
+}
+
+/* ---------- En-tête ---------- */
 const NAV = [
   { href: "#projets", label: "Projets" },
   { href: "#profil", label: "À propos" },
@@ -251,8 +355,8 @@ function Header({ available }: { available: boolean }) {
       lenisRef.current?.stop();
       if (still) return;
       const tl = gsap.timeline()
-        .fromTo(m, { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 0.6, ease: "expo.inOut" })
-        .from(links, { yPercent: 60, opacity: 0, duration: MOTION.entree, ease: MOTION.easeOut, stagger: MOTION.cascade }, "-=0.25");
+        .fromTo(m, { clipPath: "circle(0% at 100% 0%)" }, { clipPath: "circle(150% at 100% 0%)", duration: 0.7, ease: "power3.inOut" })
+        .from(links, { yPercent: 60, opacity: 0, duration: MOTION.entree, ease: MOTION.easeOut, stagger: MOTION.cascade }, "-=0.35");
       return () => { tl.kill(); };
     }
     lenisRef.current?.start();
@@ -260,7 +364,7 @@ function Header({ available }: { available: boolean }) {
     if (still) { m.hidden = true; return; }
     const tl = gsap.timeline({ onComplete: () => { m.hidden = true; gsap.set(links, { clearProps: "all" }); } })
       .to(links, { yPercent: -40, opacity: 0, duration: MOTION.sortie * 0.6, ease: MOTION.easeIn, stagger: 0.03 })
-      .to(m, { clipPath: "inset(0 0 100% 0)", duration: MOTION.sortie, ease: "expo.in" }, "-=0.1");
+      .to(m, { clipPath: "circle(0% at 100% 0%)", duration: MOTION.sortie, ease: "power3.in" }, "-=0.1");
     return () => { tl.kill(); };
   }, [open]);
 
@@ -273,11 +377,12 @@ function Header({ available }: { available: boolean }) {
   return (
     <>
       <header className="header">
-        <a href="#top" className="brand" aria-label="M-Y_DIG, retour en haut">M-Y<i>_</i>DIG</a>
+        <a href="#top" className="brand" aria-label="M-Y_DIG, retour en haut"><span className="brand__mark" aria-hidden="true">MY</span><span>M-Y<i>_</i>DIG</span></a>
         <nav className="nav" aria-label="Navigation principale">
-          {NAV.map((n) => (<a key={n.href} href={n.href} data-hover><span>{n.label}</span></a>))}
+          <span className="nav__pill" aria-hidden="true" />
+          {NAV.map((n) => (<a key={n.href} href={n.href}>{n.label}</a>))}
         </nav>
-        <div className="header__status"><span className="pulse" />{available ? "Disponible" : "En formation"}</div>
+        <span className="status"><span className={`pulse${available ? "" : " off"}`} />{available ? "Disponible" : "En formation"}</span>
         <button ref={btn} className="burger" aria-expanded={open} aria-controls="menu" aria-label={open ? "Fermer le menu" : "Ouvrir le menu"} onClick={() => setOpen((o) => !o)}>
           <span /><span />
         </button>
