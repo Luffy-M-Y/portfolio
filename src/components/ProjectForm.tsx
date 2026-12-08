@@ -15,6 +15,12 @@ function isYouTube(url: string) {
   return url.includes("youtube.com") || url.includes("youtu.be");
 }
 
+function isVideoFile(url: string) {
+  return url.includes("/video/upload/") || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
+}
+
+const MAX_VIDEO_MB = 100;
+
 export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectFormProps) {
   const [form, setForm] = useState({
     title: initial?.title ?? "",
@@ -32,6 +38,7 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
   const [videoInput, setVideoInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   const addTech = (tech: string) => {
     const t = tech.trim();
@@ -40,11 +47,16 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
   };
 
   const uploadToCloudinary = async (file: File): Promise<string> => {
+    const kind = file.type.startsWith("video/") ? "video" : "image";
+    if (kind === "video" && file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      throw new Error(`« ${file.name} » dépasse ${MAX_VIDEO_MB} Mo.`);
+    }
     const formData = new FormData();
     formData.append("file", file);
     formData.append("upload_preset", "ihtxsrjt");
-    const res = await fetch("https://api.cloudinary.com/v1_1/injaxhrz/image/upload", { method: "POST", body: formData });
+    const res = await fetch(`https://api.cloudinary.com/v1_1/injaxhrz/${kind}/upload`, { method: "POST", body: formData });
     const data = await res.json();
+    if (!res.ok || !data.secure_url) throw new Error(`Envoi de « ${file.name} » refusé par Cloudinary.`);
     return data.secure_url;
   };
 
@@ -52,18 +64,30 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const url = await uploadToCloudinary(file);
-    setForm((f) => ({ ...f, image_url: url }));
-    setUploading(false);
+    setUploadError("");
+    try {
+      const url = await uploadToCloudinary(file);
+      setForm((f) => ({ ...f, image_url: url }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Envoi échoué.");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
   };
 
   const handleMediaFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (!files.length) return;
     setUploading(true);
-    const urls = await Promise.all(files.map(uploadToCloudinary));
-    setForm((f) => ({ ...f, media: [...f.media, ...urls] }));
+    setUploadError("");
+    const results = await Promise.allSettled(files.map(uploadToCloudinary));
+    const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (urls.length) setForm((f) => ({ ...f, media: [...f.media, ...urls] }));
+    if (failed) setUploadError(failed.reason instanceof Error ? failed.reason.message : "Envoi échoué.");
     setUploading(false);
+    e.target.value = "";
   };
 
   const addVideo = () => {
@@ -163,9 +187,12 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
         {/* Upload images multiples */}
         <label className="flex items-center gap-2 px-3 py-2 text-sm border border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors mb-2 w-fit">
           <Upload className="w-4 h-4 text-neutral-400" />
-          {uploading ? "Upload..." : "Ajouter des images"}
-          <input type="file" accept="image/*" multiple className="hidden" onChange={handleMediaFiles} />
+          {uploading ? "Envoi en cours..." : "Ajouter des images ou vidéos"}
+          <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleMediaFiles} />
         </label>
+
+        <p className="text-xs text-neutral-500 mb-2">Vidéos : MP4, WebM ou MOV, {MAX_VIDEO_MB} Mo au plus.</p>
+        {uploadError && <p role="alert" className="text-xs text-red-500 bg-red-50 dark:bg-red-950 px-3 py-2 rounded-lg mb-2">{uploadError}</p>}
 
         {/* Ajout vidéo YouTube */}
         <div className="flex gap-2 mb-3">
@@ -186,6 +213,8 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
                   <div className="h-20 bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-xs text-neutral-500 px-2 text-center">
                     🎬 YouTube
                   </div>
+                ) : isVideoFile(url) ? (
+                  <video src={url} muted playsInline preload="metadata" className="h-20 w-full object-cover bg-black" />
                 ) : (
                   <img src={url} alt="" className="h-20 w-full object-cover" />
                 )}
