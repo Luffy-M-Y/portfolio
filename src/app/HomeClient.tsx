@@ -1,246 +1,296 @@
 "use client";
-import { motion } from "framer-motion";
-import { GitBranch, Mail, MapPin, GraduationCap, ArrowRight, ExternalLink, Download } from "lucide-react";
-import ProjectCard from "@/components/ProjectCard";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import gsap from "gsap";
 import type { Project } from "@/components/ProjectCard";
 import type { Skill, TimelineItem, Settings } from "./page";
+import { useEditorialMotion, lenisRef, MOTION } from "@/components/editorial/useEditorialMotion";
 
-const fade = (delay = 0) => ({
-  initial: { opacity: 0, y: 20 } as const,
-  animate: { opacity: 1, y: 0, transition: { duration: 0.7, delay, ease: [0.22, 1, 0.36, 1] as const } },
-});
+const LEVEL_PCT: Record<string, number> = { "Avancé": 1, "Intermédiaire": 0.66, "Débutant": 0.33 };
+const DEFAULT_EMAIL = "manassey05@gmail.com";
 
-const LEVEL_CONFIG = {
-  "Avancé":        { pct: "100%", color: "bg-white",      label: "Avancé" },
-  "Intermédiaire": { pct: "66%",  color: "bg-white/60",  label: "Intermédiaire" },
-  "Débutant":      { pct: "33%",  color: "bg-white/30",  label: "Débutant" },
-} as const;
-
-const CATEGORY_ORDER = ["Formation", "Expérience", "Langues"];
+const Arrow = () => (
+  <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" /></svg>
+);
 
 export default function HomeClient({ projects, skills, timeline, settings }: { projects: Project[]; skills: Skill[]; timeline: TimelineItem[]; settings: Settings }) {
+  const root = useRef<HTMLDivElement>(null);
+  useEditorialMotion(root);
+
+  const email = settings.email || DEFAULT_EMAIL;
+  const github = settings.github_url || "https://github.com/Luffy-M-Y";
+  const available = (settings.available ?? "true") === "true";
+  const bio = settings.bio || "J’apprends, je construis, je casse, je recommence — étudiant en développement web à l’ISCOM, Burkina Faso.";
+
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
-  const categories = CATEGORY_ORDER.filter((c) => timeline.some((t) => t.category === c));
+  const stackNames = skills.slice(0, 8).map((s) => s.name);
+  const path = timeline.filter((t) => t.category === "Formation" || t.category === "Expérience");
+  const langues = timeline.filter((t) => t.category === "Langues");
+  const statement = "Je suis en Licence de Développement Web à l’ISCOM. Je ne me contente pas des cours : chaque projet est une occasion de tester quelque chose de réel.";
+
   return (
-    <main className="min-h-screen bg-[#0f0f0f] text-white">
+    <div className="ed" ref={root}>
+      <a className="skip" href="#main">Aller au contenu</a>
 
-      {/* Nav */}
-      <nav className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-[#0f0f0f]/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="text-sm font-medium text-white/80 tracking-widest uppercase">M-Y's/Portfolio</span>
-          <div className="flex items-center gap-8 text-sm text-white/60">
-            <a href="#about" className="hover:text-white transition-colors">À propos</a>
-            <a href="#parcours" className="hover:text-white transition-colors">Parcours</a>
-            <a href="#skills" className="hover:text-white transition-colors">Compétences</a>
-            <a href="#projects" className="hover:text-white transition-colors">Projets</a>
-            <a href="#contact" className="hover:text-white transition-colors">Contact</a>
+      {/* Intro */}
+      <div className="loader" aria-hidden="true">
+        <div className="loader__inner">
+          <span className="loader__mark"><span>M-Y</span><span className="loader__dash" /><span>DIG</span></span>
+          <span className="loader__count"><span className="loader__num">0</span>%</span>
+        </div>
+        <span className="loader__bar" />
+      </div>
+
+      <div className="cursor" aria-hidden="true"><span className="cursor__label" /></div>
+
+      {/* Aperçu flottant des projets */}
+      <div className="preview" aria-hidden="true">
+        {projects.map((p, i) => (
+          p.image_url
+            ? <div key={p.id} className="preview__item" style={{ backgroundImage: `url(${p.image_url})` }} />
+            : <div key={p.id} className={`preview__item is-art art-${i % 3}`}><span>{p.title}</span></div>
+        ))}
+      </div>
+
+      <Header available={available} />
+
+      <main id="main">
+        {/* Hero */}
+        <section className="hero" id="top">
+          <div className="hero__glow" aria-hidden="true" />
+          <div className="hero__grid" aria-hidden="true" />
+          <div className="hero__top">
+            <span className="label" data-hero-fade>M-Y_DIG — P. Manassé YAMEOGO</span>
+            <span className="label" data-hero-fade>Burkina Faso</span>
           </div>
-        </div>
-      </nav>
+          <h1 className="hero__title" data-hero-title aria-label="Étudiant en développement web, en construction permanente.">
+            <span className="line-mask" aria-hidden="true"><span className="line">Étudiant en</span></span>
+            <span className="line-mask" aria-hidden="true"><span className="line">développement web,</span></span>
+            <span className="line-mask" aria-hidden="true"><span className="line line--indent"><em>en construction</em></span></span>
+            <span className="line-mask" aria-hidden="true"><span className="line">permanente.</span></span>
+          </h1>
+          <div className="hero__bottom">
+            <p className="hero__lead" data-hero-fade>{bio}</p>
+            <div className="hero__cta" data-hero-fade>
+              <a href="#projets" className="btn btn--light" data-magnetic><span>Voir mes projets</span>
+                <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7" /></svg></a>
+              <a href="#contact" className="btn btn--ghost" data-magnetic><span>Me contacter</span></a>
+              {settings.cv_url && (
+                <a href={settings.cv_url} target="_blank" rel="noopener noreferrer" download className="btn btn--ghost" data-magnetic><span>Télécharger le CV</span></a>
+              )}
+            </div>
+            <div className="scroll-cue" data-hero-fade aria-hidden="true"><span>Défiler</span><i /></div>
+          </div>
+        </section>
 
-      {/* Hero */}
-      <section className="relative min-h-screen flex flex-col justify-center px-6 pt-14 pb-20">
-        <div className="max-w-5xl mx-auto w-full">
-          <motion.p {...fade(0.1)} className="text-sm text-white/50 mb-6 tracking-widest uppercase">
-            Bonjour, je suis
-          </motion.p>
-
-          <motion.h1 {...fade(0.2)} className="text-6xl md:text-8xl font-bold tracking-tight leading-none mb-6">
-            P. Manassé<br />
-            <span className="text-white/40">YAMEOGO</span>
-          </motion.h1>
-
-          <motion.p {...fade(0.35)} className="text-lg md:text-xl text-white/70 max-w-xl leading-relaxed mb-10">
-            {settings.bio || "J\u2019apprends, je construis, je casse, je recommence \u2014 étudiant en développement web \u00e0 l\u2019ISCOM, Burkina Faso."}
-          </motion.p>
-
-          <motion.div {...fade(0.45)} className="flex flex-wrap gap-4">
-            <a href="#projects"
-              className="group flex items-center gap-2 px-6 py-3 bg-white text-black rounded-full text-sm font-medium hover:bg-white/90 transition-colors">
-              Voir mes projets
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </a>
-            <a href="#contact"
-              className="flex items-center gap-2 px-6 py-3 border border-white/10 text-white/60 rounded-full text-sm hover:border-white/30 hover:text-white transition-colors">
-              Me contacter
-            </a>
-            {settings.cv_url && (
-              <a href={settings.cv_url} target="_blank" rel="noopener noreferrer" download
-                className="flex items-center gap-2 px-6 py-3 border border-white/10 text-white/60 rounded-full text-sm hover:border-white/30 hover:text-white transition-colors">
-                <Download className="w-4 h-4" /> Télécharger CV
-              </a>
-            )}
-          </motion.div>
-        </div>
-
-        <motion.div {...fade(0.8)} className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-0 pointer-events-none">
-          <span className="text-xs text-white/20 tracking-widest uppercase">Scroll</span>
-          <div className="w-px h-12 bg-gradient-to-b from-white/20 to-transparent" />
-        </motion.div>
-      </section>
-
-      {/* About */}
-      <section id="about" className="py-32 px-6">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-20">
-            <motion.div initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.7 }}>
-              <p className="text-xs text-white/50 tracking-widest uppercase mb-6">À propos</p>
-              <h2 className="text-3xl font-bold text-white mb-6 leading-snug">
-                Un étudiant qui construit<br />des choses concrètes.
-              </h2>
-              <p className="text-white/70 leading-relaxed mb-4">
-                Je suis en Licence de Développement Web à l&apos;ISCOM. Je ne me contente pas des cours —
-                chaque projet est une occasion de tester quelque chose de réel.
-              </p>
-              <p className="text-white/70 leading-relaxed">
-                Back-end, front-end, bases de données, déploiement — j&apos;aime comprendre comment les pièces s&apos;assemblent.
-              </p>
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, delay: 0.1 }}
-              className="space-y-3">
-              {[
-                { icon: GraduationCap, label: "Licence Développement Web", sub: "ISCOM" },
-                { icon: MapPin, label: "Burkina Faso", sub: "Afrique de l'Ouest" },
-                { icon: GitBranch, label: "Web & Logiciel", sub: "Spécialité" },
-              ].map(({ icon: Icon, label, sub }) => (
-                <div key={label} className="flex items-center gap-4 p-4 rounded-2xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] transition-colors">
-                  <div className="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center shrink-0">
-                    <Icon className="w-4 h-4 text-white/40" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-white/80 font-medium">{label}</p>
-                    <p className="text-xs text-white/50">{sub}</p>
-                  </div>
+        {/* Bandeau */}
+        {stackNames.length > 0 && (
+          <div className="marquee" aria-label={`Compétences : ${stackNames.join(", ")}`}>
+            <div className="marquee__track" aria-hidden="true">
+              {[0, 1].map((g) => (
+                <div className="marquee__group" key={g}>
+                  {stackNames.map((n) => (<span key={n + g}>{n}</span>))}
+                  <b>✦</b>
                 </div>
               ))}
-            </motion.div>
+            </div>
           </div>
-        </div>
-      </section>
+        )}
 
-      {/* Timeline */}
-      <section id="parcours" className="py-32 px-6 border-t border-white/5">
-        <div className="max-w-5xl mx-auto">
-          <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="mb-16">
-            <p className="text-xs text-white/50 tracking-widest uppercase mb-4">Parcours</p>
-            <h2 className="text-3xl font-bold text-white">Mon chemin jusqu&apos;ici.</h2>
-          </motion.div>
-
-          <div className="grid md:grid-cols-3 gap-12">
-            {categories.map((cat, ci) => (
-              <motion.div key={cat} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, delay: ci * 0.1 }}>
-                <p className="text-xs text-white/50 tracking-widest uppercase mb-6">{cat}</p>
-                <div className="relative pl-4 border-l border-white/10 space-y-6">
-                  {timeline.filter((t) => t.category === cat).map((item) => (
-                    <div key={item.id} className="relative">
-                      <div className="absolute -left-[1.35rem] top-1.5 w-2 h-2 rounded-full bg-white/20 border border-white/10" />
-                      <p className="text-sm font-medium text-white/85 leading-snug">{item.title}</p>
-                      {item.subtitle && <p className="text-xs text-white/50 mt-1 leading-relaxed">{item.subtitle}</p>}
-                      {item.year && <p className="text-xs text-white/30 mt-1">{item.year}</p>}
-                    </div>
-                  ))}
-                </div>
-              </motion.div>
-            ))}
+        {/* Profil */}
+        <section className="section" id="profil">
+          <div className="section__head">
+            <span className="label"><i>(01)</i> À propos</span>
           </div>
-        </div>
-      </section>
-
-      {/* Skills */}
-      <section id="skills" className="py-32 px-6 border-t border-white/5">
-        <div className="max-w-5xl mx-auto">
-          <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="mb-16">
-            <p className="text-xs text-white/50 tracking-widest uppercase mb-4">Compétences</p>
-            <h2 className="text-3xl font-bold text-white">Ce que je sais faire.</h2>
-          </motion.div>
-
-          <div className="grid md:grid-cols-2 gap-x-16 gap-y-12">
-            {domains.map((domain, di) => (
-              <motion.div key={domain}
-                initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }} transition={{ duration: 0.6, delay: di * 0.08 }}>
-                <p className="text-xs text-white/50 tracking-widest uppercase mb-5">{domain}</p>
-                <div className="space-y-4">
-                  {skills.filter((s) => s.domain === domain).map((skill) => {
-                    const cfg = LEVEL_CONFIG[skill.level as keyof typeof LEVEL_CONFIG] ?? LEVEL_CONFIG["Débutant"];
-                    return (
-                      <div key={skill.id}>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-sm text-white/85">{skill.name}</span>
-                          <span className="text-xs text-white/50">{cfg.label}</span>
-                        </div>
-                        <div className="h-px bg-white/5 rounded-full overflow-hidden">
-                          <motion.div
-                            className={`h-full ${cfg.color} rounded-full`}
-                            initial={{ width: 0 }}
-                            whileInView={{ width: cfg.pct }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 1, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            ))}
+          <p className="profil__statement" data-words>
+            {statement.split(" ").map((w, i) => (<span className="w" key={i}>{w} </span>))}
+          </p>
+          <div className="profil__cols">
+            <div className="profil__text" data-reveal>
+              <p>Back-end, front-end, bases de données, déploiement&nbsp;: j&apos;aime comprendre comment les pièces s&apos;assemblent.</p>
+              <p>Un étudiant qui construit des choses concrètes, et qui les met en ligne.</p>
+            </div>
+            <ul className="facts" data-reveal>
+              <li><strong>Licence Développement Web</strong><span>ISCOM</span></li>
+              <li><strong>Burkina Faso</strong><span>Afrique de l&apos;Ouest</span></li>
+              <li><strong>Web &amp; logiciel</strong><span>Spécialité</span></li>
+              {langues.map((l) => (<li key={l.id}><strong>{l.title}</strong><span>{l.subtitle}</span></li>))}
+            </ul>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Projects */}
-      <section id="projects" className="py-32 px-6 border-t border-white/5">
-        <div className="max-w-5xl mx-auto">
-          <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="mb-16">
-            <p className="text-xs text-white/50 tracking-widest uppercase mb-4">Projets</p>
-            <h2 className="text-3xl font-bold text-white">Ce que j&apos;ai construit.</h2>
-          </motion.div>
-
+        {/* Projets */}
+        <section className="section" id="projets">
+          <div className="section__head">
+            <span className="label"><i>(02)</i> Projets</span>
+            <h2 className="section__title" data-split>Ce que j&apos;ai <em>construit</em></h2>
+          </div>
           {projects.length === 0 ? (
-            <p className="text-white/20 text-sm">Les projets arrivent bientôt...</p>
+            <p className="empty">Les projets arrivent bientôt…</p>
           ) : (
-            <div className="grid md:grid-cols-2 gap-5">
-              {projects.map((project, i) => (
-                <ProjectCard key={project.id} project={project} index={i} />
+            <ol className="works">
+              {projects.map((p, i) => (
+                <li className="work" data-index={i} key={p.id} data-reveal>
+                  <Link href={`/projects/${p.id}`} className="work__link" data-cursor="Voir">
+                    <span className="work__num">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="work__title">{p.title}</span>
+                    <span className="work__desc">{p.description}</span>
+                    <span className="work__tags">
+                      <i className={p.status === "completed" ? "st-done" : "st-wip"}>{p.status === "completed" ? "Terminé" : "En cours"}</i>
+                      {p.technologies.slice(0, 4).map((t) => (<i key={t}>{t}</i>))}
+                    </span>
+                    <span className="work__arrow" aria-hidden="true"><Arrow /></span>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ol>
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* Contact */}
-      <section id="contact" className="py-32 px-6 border-t border-white/5">
-        <div className="max-w-5xl mx-auto">
-          <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7 }}>
-            <p className="text-xs text-white/50 tracking-widest uppercase mb-6">Contact</p>
-            <h2 className="text-4xl md:text-5xl font-bold text-white mb-4 leading-tight">
-              Vous avez un projet ?<br />
-              <span className="text-white/40">Parlons-en.</span>
-            </h2>
-            <p className="text-white/60 mb-10 max-w-md leading-relaxed">
-              Que ce soit pour collaborer, poser une question ou juste échanger — je réponds.
-            </p>
-            <div className="flex flex-wrap gap-4">
-              <a href={`mailto:${settings.email || "manassey05@gmail.com"}`}
-                className="group flex items-center gap-2 px-6 py-3 bg-white text-black rounded-full text-sm font-medium hover:bg-white/90 transition-colors">
-                <Mail className="w-4 h-4" /> {settings.email || "manassey05@gmail.com"}
-              </a>
-              <a href={settings.github_url || "https://github.com"} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-2 px-6 py-3 border border-white/10 text-white/60 rounded-full text-sm hover:border-white/30 hover:text-white transition-colors">
-                <ExternalLink className="w-4 h-4" /> GitHub
-              </a>
+        {/* Parcours */}
+        {path.length > 0 && (
+          <section className="parcours" id="parcours">
+            <div className="parcours__pin">
+              <div className="parcours__head">
+                <span className="label"><i>(03)</i> Parcours</span>
+                <h2 className="section__title" data-split>Mon chemin <em>jusqu&apos;ici</em></h2>
+              </div>
+              <div className="rail">
+                <div className="rail__line" aria-hidden="true"><span className="rail__progress" /></div>
+                <ol className="rail__track">
+                  {path.map((t, i) => (
+                    <li key={t.id} className={`step${i === 0 ? " step--now" : ""}`} data-cat={t.category}>
+                      <span className="step__cat">{t.category}</span>
+                      <h3>{t.title}</h3>
+                      {t.subtitle && <p>{t.subtitle}</p>}
+                      {t.year && <span className="step__year">{t.year}</span>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
-          </motion.div>
-        </div>
-      </section>
+          </section>
+        )}
 
-      <footer className="py-10 px-6 border-t border-white/5">
-        <div className="max-w-5xl mx-auto flex items-center justify-between text-xs text-white/20">
-          <span>© {new Date().getFullYear()} P. Manassé YAMEOGO</span>
+        {/* Compétences */}
+        <section className="section" id="competences">
+          <div className="section__head">
+            <span className="label"><i>(04)</i> Compétences</span>
+            <h2 className="section__title" data-split>Ce que je <em>sais faire</em></h2>
+          </div>
+          <div className="skills">
+            {domains.map((d) => (
+              <div className="skills__domain" key={d} data-reveal>
+                <h3 className="label">{d}</h3>
+                <ul className="skills__list">
+                  {skills.filter((s) => s.domain === d).map((s) => (
+                    <li className="skill" key={s.id}>
+                      <strong>{s.name}</strong>
+                      <span className="skill__lvl">{s.level}</span>
+                      <span className="skill__bar" aria-hidden="true"><i style={{ transform: `scaleX(${LEVEL_PCT[s.level] ?? 0.33})` }} /></span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Contact */}
+        <section className="section contact" id="contact">
+          <span className="label"><i>(05)</i> Contact</span>
+          <h2 className="contact__title" data-split>Vous avez un projet&nbsp;? <em>Parlons-en.</em></h2>
+          <p className="contact__lead" data-reveal>Que ce soit pour collaborer, poser une question ou juste échanger&nbsp;: je réponds.</p>
+          <div className="contact__row">
+            <a href={`mailto:${email}`} className="contact__orb" data-magnetic data-cursor="Écrire">
+              <span>Écrire<br />un message</span>
+            </a>
+            <ul className="contact__links">
+              <li><a href={`mailto:${email}`} data-hover><span>{email}</span><Arrow /></a></li>
+              <li><a href={github} target="_blank" rel="noopener noreferrer" data-hover><span>GitHub</span><Arrow /></a></li>
+              {settings.cv_url && (
+                <li><a href={settings.cv_url} target="_blank" rel="noopener noreferrer" data-hover><span>Curriculum vitæ</span><Arrow /></a></li>
+              )}
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <div className="footer__big" aria-hidden="true">M-Y<i>_</i>DIG</div>
+        <div className="footer__row">
+          <span>© {new Date().getFullYear()} P. Manassé YAMEOGO · M-Y_DIG</span>
           <span>Burkina Faso</span>
+          <a href="#top" data-hover><span>Haut de page ↑</span></a>
         </div>
       </footer>
-    </main>
+
+      <div className="grain" aria-hidden="true" />
+    </div>
+  );
+}
+
+const NAV = [
+  { href: "#projets", label: "Projets" },
+  { href: "#profil", label: "À propos" },
+  { href: "#parcours", label: "Parcours" },
+  { href: "#competences", label: "Compétences" },
+  { href: "#contact", label: "Contact" },
+];
+
+function Header({ available }: { available: boolean }) {
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const m = menu.current;
+    if (!m) return;
+    const still = document.documentElement.dataset.motion !== "on";
+    const links = m.querySelectorAll("a");
+    if (open) {
+      m.hidden = false;
+      lenisRef.current?.stop();
+      if (still) return;
+      const tl = gsap.timeline()
+        .fromTo(m, { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 0.6, ease: "expo.inOut" })
+        .from(links, { yPercent: 60, opacity: 0, duration: MOTION.entree, ease: MOTION.easeOut, stagger: MOTION.cascade }, "-=0.25");
+      return () => { tl.kill(); };
+    }
+    lenisRef.current?.start();
+    if (m.hidden) return;
+    if (still) { m.hidden = true; return; }
+    const tl = gsap.timeline({ onComplete: () => { m.hidden = true; gsap.set(links, { clearProps: "all" }); } })
+      .to(links, { yPercent: -40, opacity: 0, duration: MOTION.sortie * 0.6, ease: MOTION.easeIn, stagger: 0.03 })
+      .to(m, { clipPath: "inset(0 0 100% 0)", duration: MOTION.sortie, ease: "expo.in" }, "-=0.1");
+    return () => { tl.kill(); };
+  }, [open]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && open) { setOpen(false); btn.current?.focus(); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <>
+      <header className="header">
+        <a href="#top" className="brand" aria-label="M-Y_DIG, retour en haut">M-Y<i>_</i>DIG</a>
+        <nav className="nav" aria-label="Navigation principale">
+          {NAV.map((n) => (<a key={n.href} href={n.href} data-hover><span>{n.label}</span></a>))}
+        </nav>
+        <div className="header__status"><span className="pulse" />{available ? "Disponible" : "En formation"}</div>
+        <button ref={btn} className="burger" aria-expanded={open} aria-controls="menu" aria-label={open ? "Fermer le menu" : "Ouvrir le menu"} onClick={() => setOpen((o) => !o)}>
+          <span /><span />
+        </button>
+      </header>
+      <div className="menu" id="menu" ref={menu} hidden>
+        <nav className="menu__nav" aria-label="Menu mobile">
+          {NAV.map((n, i) => (
+            <a key={n.href} href={n.href} onClick={() => setOpen(false)}><em>{String(i + 1).padStart(2, "0")}</em>{n.label}</a>
+          ))}
+        </nav>
+      </div>
+    </>
   );
 }
