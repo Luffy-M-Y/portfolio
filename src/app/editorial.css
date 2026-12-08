@@ -102,21 +102,21 @@ html.lenis, html.lenis body { height: auto; }
 
   /* ---------- En-tête flottant ---------- */
   & .header {
-    position: fixed; top: 14px; left: 0; right: 0; z-index: 100;
+    position: fixed; top: 14px; left: 0; right: 0; z-index: 200;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
     padding: 0 var(--pad); pointer-events: none;
   }
   & .header > * { pointer-events: auto; }
   & .brand {
     display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px 0 8px; border-radius: 999px;
-    background: rgba(255, 255, 255, .72); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
+    background: rgba(255, 255, 255, .9); box-shadow: 0 6px 24px -12px rgba(20, 20, 20, .25); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
     border: 1px solid var(--line); font-family: var(--display); font-weight: 600; font-size: .98rem; letter-spacing: -.01em;
   }
   & .brand__mark { width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: .78rem; }
   & .brand i { font-style: normal; color: var(--accent); }
   & .nav {
     display: none; position: relative; align-items: center; gap: 2px; height: 48px; padding: 4px; border-radius: 999px;
-    background: rgba(255, 255, 255, .72); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
+    background: rgba(255, 255, 255, .9); box-shadow: 0 6px 24px -12px rgba(20, 20, 20, .25); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
     border: 1px solid var(--line);
   }
   & .nav a { position: relative; z-index: 1; height: 100%; display: grid; place-items: center; padding: 0 16px; border-radius: 999px; font-size: .86rem; font-weight: 500; color: var(--ink-2); transition: color .3s; }
@@ -124,7 +124,7 @@ html.lenis, html.lenis body { height: auto; }
   & .nav__pill { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--ink); opacity: 0; }
   & .status {
     display: none; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border-radius: 999px;
-    background: rgba(255, 255, 255, .72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line);
+    background: rgba(255, 255, 255, .9); box-shadow: 0 6px 24px -12px rgba(20, 20, 20, .25); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line);
     font-size: .82rem; font-weight: 500;
   }
   & .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--done); animation: ed-pulse 2.4s infinite; }
@@ -136,7 +136,7 @@ html.lenis, html.lenis body { height: auto; }
   & .burger span { display: block; width: 18px; height: 1.5px; background: currentColor; transition: transform .45s var(--ease-out); }
   & .burger[aria-expanded="true"] span:first-child { transform: translateY(3.25px) rotate(45deg); }
   & .burger[aria-expanded="true"] span:last-child { transform: translateY(-3.25px) rotate(-45deg); }
-  & .menu { position: fixed; inset: 0; z-index: 90; background: var(--ink); color: #fff; display: flex; align-items: flex-end; padding: 100px var(--pad) 40px; }
+  & .menu { position: fixed; inset: 0; z-index: 190; background: var(--ink); color: #fff; display: flex; align-items: flex-end; padding: 100px var(--pad) 40px; }
   & .menu[hidden] { display: none; }
   & .menu__nav { display: flex; flex-direction: column; width: 100%; }
   & .menu__nav a { display: flex; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(255, 255, 255, .12); font-family: var(--display); font-weight: 500; font-size: clamp(2rem, 9vw, 3.2rem); letter-spacing: -.03em; line-height: 1.1; }
@@ -247,7 +247,7 @@ html.lenis, html.lenis body { height: auto; }
   & .section__head > div { display: flex; flex-direction: column; gap: 16px; }
 
   /* ---------- Carrousel de projets ---------- */
-  & .projects { background: var(--surface); border-block: 1px solid var(--line); overflow: hidden; }
+  & .projects { position: relative; z-index: 0; isolation: isolate; background: var(--surface); border-block: 1px solid var(--line); overflow: hidden; }
   & .carousel { position: relative; outline: none; }
   & .carousel__viewport { position: relative; height: var(--carousel-h, 520px); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
   & .carousel__viewport.is-dragging { cursor: grabbing; }
