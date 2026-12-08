@@ -17,7 +17,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     const res = await signIn("credentials", { email, password, redirect: false });
-    if (res?.ok) {
+    if (res?.ok && !res.error) {
       router.push("/admin/dashboard");
     } else {
       setError("Email ou mot de passe incorrect.");
