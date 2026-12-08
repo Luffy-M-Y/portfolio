@@ -98,8 +98,11 @@ html.lenis, html.lenis body { height: auto; }
   & .header {
     position: fixed; inset: 0 0 auto 0; z-index: 100;
     display: flex; align-items: center; justify-content: space-between; gap: 24px;
-    padding: 22px var(--pad);
-    mix-blend-mode: difference;
+    padding: 16px var(--pad);
+    background: rgba(11, 10, 9, .78);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid var(--line);
   }
   & .brand { font-family: var(--serif); font-size: 1.6rem; line-height: 1; letter-spacing: -.01em; }
   & .brand i { font-style: normal; color: var(--gold); margin: 0 .03em; }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import "./editorial.css";
 
@@ -19,10 +20,8 @@ const motionScript = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').mat
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" className={`${serif.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: motionScript }} />
-      </head>
       <body className={`${geist.className} bg-[#0b0a09] text-white antialiased`}>
+        <Script id="motion-flag" strategy="beforeInteractive">{motionScript}</Script>
         {children}
       </body>
     </html>
