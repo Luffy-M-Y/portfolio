@@ -43,15 +43,6 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
 
       <div className="cursor" aria-hidden="true"><span className="cursor__label" /></div>
 
-      {/* Aperçu flottant des projets */}
-      <div className="preview" aria-hidden="true">
-        {projects.map((p, i) => (
-          p.image_url
-            ? <div key={p.id} className="preview__item" style={{ backgroundImage: `url(${p.image_url})` }} />
-            : <div key={p.id} className={`preview__item is-art art-${i % 3}`}><span>{p.title}</span></div>
-        ))}
-      </div>
-
       <Header available={available} />
 
       <main id="main">
@@ -133,11 +124,18 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
                 <li className="work" data-index={i} key={p.id} data-reveal>
                   <Link href={`/projects/${p.id}`} className="work__link" data-cursor="Voir">
                     <span className="work__num">{String(i + 1).padStart(2, "0")}</span>
-                    <span className="work__title">{p.title}</span>
-                    <span className="work__desc">{p.description}</span>
-                    <span className="work__tags">
+                    <span className="work__body">
+                      <span className="work__title">{p.title}</span>
+                      <span className="work__desc">{p.description}</span>
+                      <span className="work__tags">
                       <i className={p.status === "completed" ? "st-done" : "st-wip"}>{p.status === "completed" ? "Terminé" : "En cours"}</i>
-                      {p.technologies.slice(0, 4).map((t) => (<i key={t}>{t}</i>))}
+                        {p.technologies.slice(0, 4).map((t) => (<i key={t}>{t}</i>))}
+                      </span>
+                    </span>
+                    <span className={`work__thumb${p.image_url ? "" : ` is-art art-${i % 3}`}`} aria-hidden="true">
+                      {p.image_url
+                        ? <img src={p.image_url} alt="" loading="lazy" />
+                        : <span>{p.title.charAt(0)}</span>}
                     </span>
                     <span className="work__arrow" aria-hidden="true"><Arrow /></span>
                   </Link>

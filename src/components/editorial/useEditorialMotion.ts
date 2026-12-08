@@ -217,7 +217,7 @@ export function useEditorialMotion(root: RefObject<HTMLElement | null>) {
   }, [root]);
 }
 
-/* Curseur, boutons magnétiques et aperçu flottant (ordinateur uniquement). */
+/* Curseur et boutons magnétiques (ordinateur uniquement). */
 function initPointer(el: HTMLElement) {
   const offs: (() => void)[] = [];
   const on = <K extends keyof HTMLElementEventMap>(t: HTMLElement | Window, type: K, fn: (e: HTMLElementEventMap[K]) => void) => {
@@ -254,28 +254,6 @@ function initPointer(el: HTMLElement) {
     });
     on(m, "pointerleave", () => { xTo(0); yTo(0); });
   });
-
-  const box = el.querySelector<HTMLElement>(".preview");
-  const list = el.querySelector<HTMLElement>(".works");
-  if (box && list) {
-    const items = Array.from(box.querySelectorAll<HTMLElement>(".preview__item"));
-    const xTo = gsap.quickTo(box, "x", { duration: 0.6, ease: "power3" });
-    const yTo = gsap.quickTo(box, "y", { duration: 0.6, ease: "power3" });
-    on(list, "pointermove", (e) => { xTo(e.clientX); yTo(e.clientY); });
-    on(list, "pointerenter", (e) => {
-      gsap.set(box, { x: e.clientX, y: e.clientY });
-      gsap.to(box, { opacity: 1, scale: 1, duration: MOTION.entree * 0.6, ease: MOTION.easeOut, overwrite: "auto" });
-    });
-    on(list, "pointerleave", () => {
-      gsap.to(box, { opacity: 0, scale: 0.6, duration: MOTION.sortie * 0.6, ease: MOTION.easeIn, overwrite: "auto" });
-    });
-    list.querySelectorAll<HTMLElement>(".work").forEach((w) => {
-      on(w, "pointerenter", () => {
-        const i = Number(w.dataset.index);
-        items.forEach((it, j) => it.classList.toggle("is-active", i === j));
-      });
-    });
-  }
 
   return () => offs.forEach((fn) => fn());
 }
