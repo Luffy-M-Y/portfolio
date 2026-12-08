@@ -17,7 +17,12 @@ const Arrow = ({ d = "M5 12h14M13 6l6 6-6 6" }: { d?: string }) => (
 
 function Media({ p, i }: { p: Project; i: number }) {
   return p.image_url
-    ? <img src={p.image_url} alt="" loading="lazy" draggable={false} />
+    ? (
+      <>
+        <img className="media__bg" src={p.image_url} alt="" aria-hidden="true" loading="lazy" draggable={false} />
+        <img className="media__fg" src={p.image_url} alt="" loading="lazy" draggable={false} />
+      </>
+    )
     : <span className={`art art-${i % 4}`}><b>{p.title.charAt(0)}</b></span>;
 }
 
