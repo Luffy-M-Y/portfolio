@@ -246,7 +246,7 @@ export function useCarousel(root: RefObject<HTMLElement | null>, count: number, 
 
     const viewport = el.querySelector<HTMLElement>(".carousel__viewport")!;
     const slides = Array.from(el.querySelectorAll<HTMLElement>(".slide"));
-    const imgs = slides.map((s) => s.querySelector<HTMLElement>(".slide__media img"));
+    const imgs = slides.map((s) => s.querySelector<HTMLElement>(".slide__media .media__bg"));
     const bar = el.querySelector<HTMLElement>(".carousel__progress i");
     const N = slides.length;
     const state = { offset: 0 };
