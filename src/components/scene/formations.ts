@@ -131,7 +131,7 @@ function gallery(put: Put, N: number, c: Record<string, Color>) {
   }
 }
 
-/* 2. Le globe : terres en relief, Burkina Faso en rouge. */
+/* 2. Le globe : terres en relief, Afrique en jaune. */
 function globe(put: Put, N: number, c: Record<string, Color>) {
   const bits = atob(LAND_BITS);
   const land = (lat: number, lon: number) => {
@@ -140,7 +140,6 @@ function globe(put: Put, N: number, c: Record<string, Color>) {
     const k = y * LAND_W + x;
     return (bits.charCodeAt(k >> 3) >> (k & 7)) & 1;
   };
-  const home = dir(12.2, -1.6);
   const p = new Vector3(), n = new Vector3(), q = new Quaternion(), tw = new Quaternion();
   for (let i = 0; i < N; i++) {
     const y = 1 - (2 * (i + 0.5)) / N;
@@ -150,12 +149,11 @@ function globe(put: Put, N: number, c: Record<string, Color>) {
     const lat = (Math.asin(y) * 180) / Math.PI;
     const lon = (Math.atan2(n.x, n.z) * 180) / Math.PI;
     const isLand = land(lat, lon) === 1;
-    const near = n.dot(home) > Math.cos((3.6 * Math.PI) / 180);
-    const R = near ? 26.6 : isLand ? 25 : 24;
+    const R = isLand ? 25 : 24;
     p.copy(n).multiplyScalar(R);
     q.setFromUnitVectors(Z, n).multiply(tw.setFromAxisAngle(Z, i % 2 ? Math.PI / 2 : 0));
     const africa = lat < 36 && lat > -35 && lon > -18 && lon < 50;
-    put(2, i, p, near ? 1.5 : isLand ? 1.12 : 0.5, q, near ? c.rouge : isLand ? (africa ? c.soleil : i % 3 ? c.vert : c.indigo) : c.ciel);
+    put(2, i, p, isLand ? 1.12 : 0.5, q, isLand ? (africa ? c.soleil : i % 3 ? c.vert : c.indigo) : c.ciel);
   }
 }
 export function dir(lat: number, lon: number) {

@@ -3,6 +3,7 @@ import {
   LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PerspectiveCamera, PlaneGeometry, Quaternion,
   RGBAFormat, SRGBColorSpace, Scene, ShaderMaterial, Texture, TextureLoader, Vector2, Vector3, WebGLRenderer,
 } from "three";
+import { buildFlag } from "./flag";
 import { FORMS, TEX_W, THREAD, buildFormations } from "./formations";
 
 /* Couleur de fond de chaque étape : hero, projets, à propos, parcours, compétences, contact. */
@@ -22,7 +23,7 @@ attribute float aId;
 attribute vec4 aMeta;
 uniform sampler2D uData;
 uniform int uRows, uCols, uA, uB;
-uniform float uMix, uTime, uIntro, uPush, uHi, uHiAmt, uPulse;
+uniform float uMix, uTime, uIntro, uPush, uHi, uHiAmt, uPulse, uFray;
 uniform mat4 uMatA, uMatB;
 uniform vec3 uRayO, uRayD, uPulseD;
 vec3 vThread;
@@ -50,7 +51,12 @@ void weave() {
   float hi = (aMeta.w >= 0.0 && abs(aMeta.w - uHi) < 0.5) ? uHiAmt * w4 : 0.0;
   pa.y += (uA == 4 ? hi * 5.0 : 0.0); pb.y += (uB == 4 ? hi * 5.0 : 0.0);
 
-  vec3 c = mix((uMatA * vec4(pa.xyz, 1.0)).xyz, (uMatB * vec4(pb.xyz, 1.0)).xyz, t);
+  /* Au défilement, le tissu s'effiloche : les rangs du bas partent les premiers, vers le haut. */
+  float fr = uA == 0 ? clamp(uFray * 1.75 - (1.0 - aMeta.z) * 0.5 - aMeta.x * 0.25, 0.0, 1.0) : 0.0;
+  vec3 fly = vec3((aMeta.x - 0.5) * 46.0, 8.0 + aMeta.y * 30.0, (aMeta.y - 0.2) * 34.0) * fr * fr;
+  pa.w *= 1.0 - fr * fr;
+
+  vec3 c = mix((uMatA * vec4(pa.xyz, 1.0)).xyz + fly, (uMatB * vec4(pb.xyz, 1.0)).xyz, t);
   vec3 toss = normalize(vec3(aMeta.x - 0.5, aMeta.y - 0.5, 0.45));
   c += toss * mid * 16.0;
 
@@ -59,7 +65,8 @@ void weave() {
   mat3 m = mat3(uMatA) * (1.0 - t) + mat3(uMatB) * t;
   float s = mix(pa.w, pb.w, t);
   vec3 v = position * s, n = normal;
-  if (mid > 0.001) { v = spin(v, toss, mid * 3.4); n = spin(n, toss, mid * 3.4); }
+  float roll = mid * 3.4 + fr * 5.0 * (1.0 - t);
+  if (roll > 0.001) { v = spin(v, toss, roll); n = spin(n, toss, roll); }
   v = m * qrot(q, v);
   n = normalize(m * qrot(q, n));
 
@@ -123,6 +130,13 @@ function stitch(hx: number, hy: number, hz: number, c: number) {
 export class WeaveScene {
   renderer: WebGLRenderer;
   private scene = new Scene();
+  /* Les images ont leur propre calque, toujours à la pleine définition de l'écran. */
+  private cardsRenderer: WebGLRenderer;
+  private cardsScene = new Scene();
+  private cardsOn = true; private cardsKey = "";
+  private cardsStamp = 0;
+  private flag = buildFlag();
+  private lift = 0; private heroTop = 0.75;
   private camera = new PerspectiveCamera(FOV, 1, 10, 400);
   private uniforms;
   private panels: { group: Group; mesh: Mesh; mat: ShaderMaterial; k: number }[] = [];
@@ -138,17 +152,20 @@ export class WeaveScene {
   private pushTo = 0; private pulseAt = -10; private lastMove = 0;
   private hiTo = 0;
   private raf = 0; private last = 0; private time = 0; private frames = 0; private spent = 0; private quality = 0; private dpr = 1;
+  private slow = 0; private locked = false;
   private running = false;
   private cleanups: (() => void)[] = [];
   private fields = FIELDS.map((f) => new Color(f));
   private field = new Color();
   private disposed = false;
 
-  constructor(private canvas: HTMLCanvasElement, private o: { projects: SceneProject[]; levels: number[]; font: string; onField: (css: string, stage: number) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private cards: HTMLCanvasElement, private o: { projects: SceneProject[]; levels: number[]; font: string; onField: (css: string, stage: number) => void }) {
     this.mobile = window.innerWidth < 860;
     const cols = this.mobile ? 72 : 112, rows = this.mobile ? 38 : 46;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x000000, 0);
+    this.cardsRenderer = new WebGLRenderer({ canvas: cards, antialias: false, alpha: true });
+    this.cardsRenderer.setClearColor(0x000000, 0);
     this.camera.position.set(0, 0, CAM_Z);
 
     const F = buildFormations({ cols, rows, word: this.mobile ? "M-Y" : "M-Y_DIG", font: o.font, levels: o.levels });
@@ -159,7 +176,7 @@ export class WeaveScene {
 
     this.uniforms = {
       uData: { value: tex }, uRows: { value: F.rows }, uCols: { value: cols }, uA: { value: 0 }, uB: { value: 1 },
-      uMix: { value: 0 }, uTime: { value: 0 }, uIntro: { value: 0 }, uPush: { value: 0 }, uHi: { value: -1 }, uHiAmt: { value: 0 }, uPulse: { value: 0 },
+      uMix: { value: 0 }, uTime: { value: 0 }, uIntro: { value: 0 }, uPush: { value: 0 }, uHi: { value: -1 }, uHiAmt: { value: 0 }, uPulse: { value: 0 }, uFray: { value: 0 },
       uMatA: { value: new Matrix4() }, uMatB: { value: new Matrix4() },
       uRayO: { value: new Vector3(0, 0, CAM_Z) }, uRayD: { value: new Vector3(0, 0, -1) }, uPulseD: { value: new Vector3(0, 0, -1) },
     };
@@ -204,10 +221,11 @@ export class WeaveScene {
     cloth.frustumCulled = false;
     this.scene.add(cloth);
 
-    this.scene.add(this.ring);
+    this.scene.add(this.flag.group, this.flag.core);
+    this.cardsScene.add(this.ring);
     this.resize();
     this.buildPanels();
-    this.cleanups.push(() => { geo.dispose(); mat.dispose(); tex.dispose(); });
+    this.cleanups.push(() => { geo.dispose(); mat.dispose(); tex.dispose(); this.flag.dispose(); });
     this.listen();
   }
 
@@ -226,8 +244,8 @@ export class WeaveScene {
         if (this.disposed) { tex.dispose(); return; }
         tex.colorSpace = SRGBColorSpace;
         tex.minFilter = LinearMipmapLinearFilter; tex.magFilter = LinearFilter;
-        tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-        this.renderer.initTexture(tex);
+        tex.anisotropy = this.cardsRenderer.capabilities.getMaxAnisotropy();
+        this.cardsRenderer.initTexture(tex);
         const img = tex.image as HTMLImageElement;
         t.tex = tex; t.aspect = img.naturalWidth / img.naturalHeight || 1.6;
         t.use.forEach((fn) => fn(tex, t.aspect));
@@ -238,9 +256,11 @@ export class WeaveScene {
       const src = shared[k % list.length];
       const mat = new ShaderMaterial({
         transparent: true,
-        uniforms: { map: { value: src.tex }, uSize: { value: new Vector2(1.6, 1) }, uFade: { value: 0 }, uVel: { value: 0 }, uTime: this.uniforms.uTime, uDim: { value: 0 } },
-        vertexShader: `varying vec2 vUv; uniform float uVel, uTime;
-          void main(){ vUv = uv; vec3 p = position; p.z += sin(uv.y * 3.14159) * abs(uVel) * 3.0; p.y += sin(uv.x * 6.283 + uTime * 6.0) * uVel * 0.8;
+        uniforms: { map: { value: src.tex }, uSize: { value: new Vector2(1.6, 1) }, uFade: { value: 0 }, uVel: { value: 0 }, uTime: this.uniforms.uTime, uDim: { value: 0 }, uFlat: { value: 0 }, uGrow: { value: 1 }, uR: { value: 40 } },
+        vertexShader: `varying vec2 vUv; uniform float uVel, uTime, uFlat, uGrow, uR;
+          void main(){ vUv = uv; vec2 q = position.xy * uGrow; float th = q.x / uR;
+          /* Courbé comme le tambour sur les côtés, bien plat de face pour rester lisible. */
+          vec3 p = mix(vec3(sin(th) * uR, q.y, cos(th) * uR), vec3(q, uR), uFlat); p.z += sin(uv.y * 3.14159) * abs(uVel) * 3.0; p.y += sin(uv.x * 6.283 + uTime * 6.0) * uVel * 0.8;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
         fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform vec2 uSize; uniform float uFade, uDim;
           float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -249,7 +269,7 @@ export class WeaveScene {
             float edge = 0.028;
             float outer = box(p, uSize * 0.5, 0.075), inner = box(p, uSize * 0.5 - edge, 0.05);
             vec2 uv = clamp((p / (uSize - edge * 2.0)) + 0.5, 0.0, 1.0);
-            vec3 c = mix(texture2D(map, uv).rgb, vec3(1.0), smoothstep(-px, px, inner));
+            vec3 c = mix(texture2D(map, uv, -0.75).rgb, vec3(1.0), smoothstep(-px, px, inner));
             c = mix(c, vec3(0.02, 0.03, 0.16), uDim * 0.45);
             float a = (1.0 - smoothstep(-px, px, outer)) * uFade;
             if (a < 0.01) discard;
@@ -270,17 +290,14 @@ export class WeaveScene {
     this.cleanups.push(() => { shared.forEach((s) => s.tex.dispose()); this.panels.forEach((p) => { p.mesh.geometry.dispose(); p.mat.dispose(); }); });
   }
 
-  /* Donne au panneau le format exact de l'image (jamais rognée), courbé comme le tambour. */
+  /* Donne au panneau le format exact de l'image (jamais rognée). */
   private shape(p: { mesh: Mesh; mat: ShaderMaterial }) {
     const a = p.mesh.userData.aspect as number;
     const W = this.panelW, H = W * 0.625, R = this.ringR + 0.8;
     const w = Math.min(W, H * a), h = w / a;
     const g = new PlaneGeometry(w, h, 32, 8);
-    const pos = g.attributes.position as BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const th = pos.getX(i) / R;
-      pos.setX(i, Math.sin(th) * R); pos.setZ(i, Math.cos(th) * R);
-    }
+    p.mat.uniforms.uR.value = R;
+    this.cardsStamp++;
     p.mesh.geometry.dispose();
     p.mesh.geometry = g;
     p.mat.uniforms.uSize.value.set(w / h, 1);
@@ -290,6 +307,8 @@ export class WeaveScene {
   /* ---------- Commandes ---------- */
   setStage(v: number, instant = false) { this.stageTo = v; if (instant) this.stage = v; }
   setOffset(v: number) { this.offsetTo = v; }
+  /* Défilement en hauteurs d'écran : le tissu monte avec la page et s'effiloche. heroTop = haut du texte d'accueil (0 à 1). */
+  setHero(scroll: number, heroTop: number) { this.lift = scroll; this.heroTop = heroTop; this.uniforms.uFray.value = clamp(scroll / 0.42, 0, 1); }
   setClimb(v: number) { this.climbTo = v; }
   highlight(k: number | null) { if (k !== null) this.uniforms.uHi.value = k; this.hiTo = k === null ? 0 : 1; }
   set intro(v: number) { this.uniforms.uIntro.value = v; }
@@ -318,6 +337,9 @@ export class WeaveScene {
     this.dpr = Math.min(window.devicePixelRatio || 1, 1.35) * [1, 0.8, 0.62][this.quality];
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(w, h, false);
+    this.cardsRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.cards.style.display = "block"; this.cardsOn = true; this.cardsStamp++;
+    this.cardsRenderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.vw = VIEW_H * this.camera.aspect;
@@ -332,8 +354,10 @@ export class WeaveScene {
     let k = 1;
     const ax = this.aim.x, ay = this.aim.y;
     if (form === 0) {
-      k = (W / (narrow ? 72 : 112)) * (narrow ? 1.06 : 1.02);
-      p.set(0, narrow ? 12 : 9.5, 0);
+      // Le tissu tient toujours entre l'en-tête et le texte, même sur un écran très large.
+      const room = Math.max(0.2, this.heroTop - 0.09) * VIEW_H;
+      k = Math.min((W / (narrow ? 72 : 112)) * (narrow ? 1.06 : 1.02), room / (narrow ? 38 : 43));
+      p.set(0, VIEW_H * (0.43 + this.lift * 1.05) - room / 2 + 2.6 * k, 0);
       e.set(-0.52 - ay * 0.1, ax * 0.12, Math.sin(t * 0.3) * 0.015);
     } else if (form === 1) {
       k = this.ringR / this.galleryR;
@@ -342,7 +366,7 @@ export class WeaveScene {
     } else if (form === 2) {
       k = narrow ? (W * 0.4) / 25 : Math.min(0.92, (W * 0.24) / 25);
       p.set(narrow ? 0 : W * 0.23, narrow ? 13 : -1, 0);
-      e.set(0.21 - ay * 0.2, 0.03 + Math.sin(t * 0.3) * 0.3 - 0.22 + ax * 0.3 + (this.stage - 2) * 3.2, 0);
+      e.set(0.21 - ay * 0.2, 0.03 + Math.sin(t * 0.3) * 0.26 - (narrow ? 0.1 : 0.34) + ax * 0.3 + (this.stage - 2) * 3.2, 0);
     } else if (form === 3) {
       k = narrow ? 0.36 : 0.86;
       p.set(narrow ? 0 : W * 0.24, narrow ? 15 : 0, 0);
@@ -383,10 +407,13 @@ export class WeaveScene {
     if (this.frames < 70) return;
     const avg = this.spent / this.frames;
     this.frames = 0; this.spent = 0;
-    if (avg > 0.022 && this.quality < 2) {
-      this.quality++;
-      this.resize();
-    }
+    if (this.locked) return;
+    if (this.slow && avg > this.slow * 0.88) {
+      // Baisser n'a rien changé : la limite est ailleurs, on rend la netteté.
+      this.quality--; this.locked = true; this.resize();
+    } else if (avg > 0.022 && this.quality < 2) {
+      this.slow = avg; this.quality++; this.resize();
+    } else this.slow = 0;
   }
 
   frame(dt: number) {
@@ -399,8 +426,8 @@ export class WeaveScene {
     this.offset = damp(this.offset, this.offsetTo, 7, dt);
     this.vel = damp(this.vel, clamp((this.offset - before) / Math.max(dt, 0.001) / 6, -1, 1), 10, dt);
     this.climb = damp(this.climb, this.climbTo, 5, dt);
-    this.aim.x = damp(this.aim.x, clamp(this.pointer.x, -1, 1), 3, dt);
-    this.aim.y = damp(this.aim.y, clamp(this.pointer.y, -1, 1), 3, dt);
+    this.aim.x = damp(this.aim.x, this.pointer.x > 2 ? 0 : clamp(this.pointer.x, -1, 1), 3, dt);
+    this.aim.y = damp(this.aim.y, this.pointer.x > 2 ? 0 : clamp(this.pointer.y, -1, 1), 3, dt);
     if (performance.now() - this.lastMove > 2600) this.pushTo = 0;
     u.uPush.value = damp(u.uPush.value, this.pushTo, 5, dt);
     u.uHiAmt.value = damp(u.uHiAmt.value, this.hiTo, 8, dt);
@@ -421,6 +448,20 @@ export class WeaveScene {
 
     const show = clamp((near - 0.62) / 0.38, 0, 1);
     this.ring.visible = show > 0;
+    if (this.ring.visible !== this.cardsOn) { this.cardsOn = this.ring.visible; this.cards.style.display = this.cardsOn ? "block" : "none"; }
+
+    const flag = this.smooth(clamp(1.35 - Math.abs(this.stage - 2) * 2.2, 0, 1));
+    this.flag.group.visible = this.flag.core.visible = flag > 0;
+    if (flag > 0) {
+      const g = this.flag.group;
+      (a === 2 ? u.uMatA.value : u.uMatB.value).decompose(g.position, g.quaternion, g.scale);
+      this.flag.core.position.copy(g.position);
+      this.flag.core.scale.copy(g.scale).multiplyScalar(23.6 * flag);
+      const out = this.flag.normal.clone().multiplyScalar(25.9 + Math.sin(this.time * 1.6) * 0.35 + (1 - flag) * 14);
+      g.position.add(out.multiply(g.scale).applyQuaternion(g.quaternion));
+      g.quaternion.multiply(this.flag.turn);
+      g.scale.multiplyScalar(flag);
+    }
     if (this.ring.visible) {
       const n = this.panels.length;
       for (const p of this.panels) {
@@ -432,7 +473,11 @@ export class WeaveScene {
         p.group.rotation.y = d * STEP + this.aim.x * 0.05;
         const lift = Math.max(0, 1 - ad);
         p.group.position.set(0, (1 - show) * -14, 0);
-        p.mesh.position.z = lift * 1.6;
+        const face = this.smooth(clamp(lift * 1.15, 0, 1));
+        p.mesh.position.z = face * 1.6;
+        p.mesh.renderOrder = face;
+        p.mat.uniforms.uFlat.value = face;
+        p.mat.uniforms.uGrow.value = 1 + face * (narrow ? 0.06 : 0.2);
         p.mat.uniforms.uFade.value = show;
         p.mat.uniforms.uDim.value = Math.min(1, ad);
         p.mat.uniforms.uVel.value = this.vel;
@@ -442,6 +487,11 @@ export class WeaveScene {
     this.field.copy(this.fields[a]).lerp(this.fields[b], this.smooth(clamp((this.stage - a - 0.25) * 2, 0, 1)));
     this.o.onField("#" + this.field.getHexString(), this.stage);
     this.renderer.render(this.scene, this.camera);
+    if (this.cardsOn) {
+      // Rien n'a bougé : inutile de redessiner les images.
+      const key = [this.offset, this.vel, this.aim.x, this.aim.y, this.stage, this.ringR, this.vw].map((n) => n.toFixed(3)).join() + this.cardsStamp;
+      if (key !== this.cardsKey) { this.cardsKey = key; this.cardsRenderer.render(this.cardsScene, this.camera); }
+    }
   }
   private smooth(x: number) { return x * x * (3 - 2 * x); }
 
@@ -450,12 +500,13 @@ export class WeaveScene {
     this.stop();
     this.cleanups.forEach((f) => f());
     this.renderer.dispose();
+    this.cardsRenderer.dispose();
   }
 }
 
-/* Demande à Cloudinary une version légère de l'image. */
+/* Demande à Cloudinary une version nette et raisonnable de l'image. */
 function light(url: string) {
-  return url.includes("res.cloudinary.com") ? url.replace("/image/upload/", "/image/upload/f_auto,q_auto,c_limit,w_1400/") : url;
+  return url.includes("res.cloudinary.com") ? url.replace("/image/upload/", "/image/upload/f_auto,q_auto:best,c_limit,w_1800,e_sharpen:40/") : url;
 }
 
 /* Projet sans image : une affiche tissée avec son titre. */
