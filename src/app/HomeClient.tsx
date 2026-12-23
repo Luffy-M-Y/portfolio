@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Project } from "@/components/ProjectCard";
 import type { Skill, TimelineItem, Settings } from "./page";
 import { useWeave, lenisRef } from "@/components/scene/useWeave";
+import Letters from "@/components/scene/Letters";
+import TextMotion from "@/components/scene/TextMotion";
 import WeaveLink, { WeaveGate } from "@/components/scene/WeaveLink";
 
 const LEVELS: Record<string, number> = { "Avancé": 3, "Intermédiaire": 2, "Débutant": 1 };
+const METIER = ["sites web", "logiciels", "applications"];
 const DEFAULT_EMAIL = "manassey05@gmail.com";
 
 const Icon = ({ d }: { d: string }) => (<svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>);
@@ -32,13 +35,21 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
       <a className="skip" href="#projets">Aller aux projets</a>
       <WeaveGate />
       <canvas className="scene" aria-hidden="true" />
+      <canvas className="scene scene--cards" aria-hidden="true" />
+      <TextMotion />
       <Header available={available} />
 
       <main>
         <section className="hero" id="top" data-stage>
           <div className="cloth-flat" aria-hidden="true" />
           <div className="wrap hero__row">
-            <h1 className="stretch" data-in>Manassé Yameogo tisse des sites et des logiciels.</h1>
+            <h1 className="kin" data-in>
+              <span className="still">Manassé Yameogo tisse des sites web, des logiciels et des applications.</span>
+              <span className="move" aria-hidden="true">
+                <Letters text="Manassé Yameogo tisse des" />
+                <span className="prism"><span>{METIER.map((m) => (<b key={m}>{m}</b>))}</span></span>
+              </span>
+            </h1>
             <div className="hero__side" data-in>
               <p>{bio}</p>
               <div className="acts">
@@ -61,7 +72,7 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
                       <article className={`work${i === 0 ? " is-on" : ""}`} key={p.id}>
                         {p.image_url && <img className="work__img" src={p.image_url} alt="" loading="lazy" />}
                         <div className="work__main">
-                          <h3>{p.title}</h3>
+                          <h3 className="kin"><Letters text={p.title} /></h3>
                           <p className="work__desc">{p.description}</p>
                         </div>
                         <div className="work__side">
@@ -85,8 +96,8 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
 
         <section className="part" id="profil" data-stage>
           <div className="wrap"><div className="pane">
-            <h2 className="stretch" data-in>Je construis depuis le Burkina Faso</h2>
-            <p className="big" data-in>Je suis en Licence de Développement Web à l&apos;ISCOM. Chaque projet est une occasion de tester quelque chose de réel, du prototype à la mise en ligne.</p>
+            <h2 className="kin" data-in><Letters text="Je construis depuis le Burkina Faso" /></h2>
+            <p className="big kin kin--words" data-in><Letters by="word" text="Je suis en Licence de Développement Web à l’ISCOM. Chaque projet est une occasion de tester quelque chose de réel, du prototype à la mise en ligne." /></p>
             <p data-in>Back-end, front-end, bases de données, déploiement&nbsp;: j&apos;aime comprendre comment les pièces s&apos;assemblent. Le tissu qui traverse cette page s&apos;inspire du Faso Dan Fani, le pagne tissé d&apos;ici.</p>
             {langues.length > 0 && (
               <dl className="facts" data-in>
@@ -98,10 +109,10 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
 
         <section className="part" id="parcours" data-stage>
           <div className="wrap"><div className="pane">
-            <h2 className="stretch" data-in>Mon parcours</h2>
+            <h2 className="kin" data-in><Letters text="Mon parcours" /></h2>
             <ol className="path">
               {path.map((t) => (
-                <li key={t.id} data-in>
+                <li key={t.id} data-in="flip">
                   <h3>{t.title}</h3>
                   {t.subtitle && <p>{t.subtitle}</p>}
                   <p className="path__when">{t.year || t.category}</p>
@@ -113,15 +124,15 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
 
         <section className="part" id="competences" data-stage>
           <div className="wrap"><div className="pane">
-            <h2 className="stretch" data-in>Mes compétences</h2>
+            <h2 className="kin" data-in><Letters text="Mes compétences" /></h2>
             <p className="only-gl" data-in>Chaque compétence a sa tour&nbsp;: plus elle est haute, plus je suis à l&apos;aise.<span className="only-hover"> Survolez un nom pour soulever la sienne.</span></p>
             <div className="skills">
               {domains.map((d) => (
-                <div className="skills__row" key={d} data-in>
+                <div className="skills__row" key={d} data-in="flip">
                   <h3>{d}</h3>
                   <ul>
                     {skills.map((s, k) => s.domain === d && (
-                      <li key={s.id} data-tower={k}><span>{s.name}</span><small>{s.level}</small></li>
+                      <li key={s.id} data-tower={k}><span>{s.name}</span><small>{s.level}</small><i className="mailles" data-n={LEVELS[s.level] ?? 1} aria-hidden="true"><b /><b /><b /></i></li>
                     ))}
                   </ul>
                 </div>
@@ -132,8 +143,8 @@ export default function HomeClient({ projects, skills, timeline, settings }: { p
 
         <section className="part part--end" id="contact" data-stage>
           <div className="wrap"><div className="pane">
-            <h2 className="stretch" data-in>Parlons de votre projet</h2>
-            <p className="big" data-in>Pour collaborer, poser une question ou simplement échanger, écrivez-moi. Je réponds.</p>
+            <h2 className="kin" data-in><Letters text="Parlons de votre projet" /></h2>
+            <p className="big kin kin--words" data-in><Letters by="word" text="Pour collaborer, poser une question ou simplement échanger, écrivez-moi. Je réponds." /></p>
             <Contact email={email} github={github} cv={settings.cv_url} />
           </div></div>
           <footer className="wrap foot">
@@ -153,7 +164,7 @@ function Contact({ email, github, cv }: { email: string; github: string; cv?: st
   };
   return (
     <div data-in>
-      <a className="mail" href={`mailto:${email}`}>{email}</a>
+      <a className="mail kin" data-in href={`mailto:${email}`}><Letters text={email} /></a>
       <div className="acts">
         <button type="button" className="btn" onClick={copy} aria-live="polite">{copied ? "Adresse copiée" : "Copier l'adresse"}</button>
         <a href={github} target="_blank" rel="noopener noreferrer" className="btn btn--line">GitHub <Icon d={OUT} /></a>
