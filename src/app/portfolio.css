@@ -202,6 +202,12 @@
   & .pj__media iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
   & .pj__back { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
 
+  /* Fenêtre moyenne : le texte s'arrête avant la 3D. */
+  @media (min-width: 860px) and (max-width: 1320px) {
+    &[data-gl="on"] .pane { width: 40vw; }
+    & .skills__row { grid-template-columns: minmax(0, 1fr); }
+  }
+
   @media (max-width: 859px) {
     & { --head: 60px; }
     & .dispo { display: none; }
