@@ -22,8 +22,8 @@ export function useWeave(root: RefObject<HTMLElement | null>, opts: Opts) {
     if (!el) return;
     const q = <T extends Element = HTMLElement>(s: string) => el.querySelector<T>(s);
     const qa = <T extends Element = HTMLElement>(s: string) => Array.from(el.querySelectorAll<T>(s));
-    const canvas = q<HTMLCanvasElement>(".scene");
-    if (document.documentElement.dataset.motion !== "on" || !canvas) { el.setAttribute("data-gl", "off"); return; }
+    const canvas = q<HTMLCanvasElement>(".scene"), cards = q<HTMLCanvasElement>(".scene--cards");
+    if (document.documentElement.dataset.motion !== "on" || !canvas || !cards) { el.setAttribute("data-gl", "off"); return; }
 
     const offs: (() => void)[] = [];
     const on = <E extends Event>(t: EventTarget, type: string, fn: (e: E) => void, o?: AddEventListenerOptions) => {
@@ -54,19 +54,23 @@ export function useWeave(root: RefObject<HTMLElement | null>, opts: Opts) {
       }
     });
 
-    /* ---------- Apparition des textes ---------- */
-    const io = new IntersectionObserver((list) => list.forEach((x) => { if (x.isIntersecting) { x.target.classList.add("is-in"); io.unobserve(x.target); } }), { rootMargin: "0px 0px -12% 0px" });
-    qa("[data-in]").forEach((n) => io.observe(n));
-    offs.push(() => io.disconnect());
-
     /* ---------- Étape de la scène selon le défilement ---------- */
     const sections = qa("[data-stage]");
     const links = qa<HTMLAnchorElement>(".nav a");
     const path = q(".path");
+    const heroRow = q(".hero__row");
     let current = -1;
     const read = () => {
       const h = window.innerHeight;
       let stage = 0;
+      if (heroRow) {
+        const y = window.scrollY / h;
+        scene?.setHero(y, (heroRow.offsetTop - 14) / h);
+        // Le texte d'accueil bascule en arrière et s'efface avant l'arrivée des projets.
+        const out = scene ? Math.min(1, Math.max(0, (y - 0.14) / 0.42)) : 0;
+        heroRow.style.opacity = out ? String(1 - out) : "";
+        heroRow.style.transform = out ? `perspective(1100px) rotateX(${(out * 48).toFixed(1)}deg) translateZ(${(-out * 160).toFixed(0)}px)` : "";
+      }
       sections.forEach((s, i) => { if (i) stage += Math.min(1, Math.max(0, (h * 0.88 - s.getBoundingClientRect().top) / (h * 0.6))); });
       scene?.setStage(stage);
       if (path) { const r = path.getBoundingClientRect(); scene?.setClimb(Math.min(1, Math.max(0, (h * 0.8 - r.top) / (r.height + h * 0.4)))); }
@@ -101,7 +105,7 @@ export function useWeave(root: RefObject<HTMLElement | null>, opts: Opts) {
         if (dead) return;
         const font = getComputedStyle(document.documentElement).getPropertyValue("--font-display") || "sans-serif";
         let inkLight = false, last = "";
-        scene = new WeaveScene(canvas, {
+        scene = new WeaveScene(canvas, cards, {
           projects: data.current.projects.map((p) => ({ title: p.title, image: p.image })),
           levels: data.current.levels, font,
           onField: (css, stage) => {

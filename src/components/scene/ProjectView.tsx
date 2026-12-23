@@ -1,6 +1,8 @@
 import type { Project } from "@/components/ProjectCard";
 import WeaveLink, { WeaveGate } from "./WeaveLink";
 import TiltCover from "./TiltCover";
+import Letters from "./Letters";
+import TextMotion from "./TextMotion";
 
 function getYouTubeId(url: string) {
   return url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/)?.[1] ?? null;
@@ -25,6 +27,7 @@ export default function ProjectView({ project }: { project: Project }) {
   return (
     <div className="pf pj" style={{ ["--band" as string]: BANDS[project.id % BANDS.length] }}>
       <WeaveGate />
+      <TextMotion />
       <header className="head">
         <div className="wrap head__row">
           <WeaveLink href="/" className="brand" aria-label="M-Y_DIG, accueil">M-Y_DIG</WeaveLink>
@@ -36,7 +39,7 @@ export default function ProjectView({ project }: { project: Project }) {
 
       <main>
         <div className="wrap pj__top pj__intro">
-          <h1>{project.title}</h1>
+          <h1 className="kin" data-in><Letters text={project.title} /></h1>
           <div>
             <p className="big">{intro(project.description)}</p>
             {(project.demo_url || project.github_url) && (
@@ -55,7 +58,7 @@ export default function ProjectView({ project }: { project: Project }) {
 
         <div className="wrap pj__body">
           <section className="pj__text">
-            <h2>Le projet</h2>
+            <h2 className="kin" data-in><Letters text="Le projet" /></h2>
             <p>{project.long_description || project.description}</p>
           </section>
           <dl className="pj__facts">
@@ -72,7 +75,7 @@ export default function ProjectView({ project }: { project: Project }) {
               {media.map((url, i) => {
                 const yt = getYouTubeId(url);
                 return (
-                  <div key={i}>
+                  <div key={i} data-in="flip">
                     {yt ? <iframe src={`https://www.youtube.com/embed/${yt}`} title={`${project.title}, vidéo ${i + 1}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
                       : isVideoFile(url) ? <video src={url} controls playsInline preload="metadata" aria-label={`${project.title}, vidéo ${i + 1}`} />
                       : <img src={url} alt={`${project.title}, image ${i + 1}`} loading="lazy" />}
