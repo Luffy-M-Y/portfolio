@@ -1,7 +1,7 @@
 import sql from "@/lib/db";
 import { notFound } from "next/navigation";
 import type { Project } from "@/components/ProjectCard";
-import ProjectView from "@/components/editorial/ProjectView";
+import ProjectView from "@/components/scene/ProjectView";
 
 export const revalidate = 0;
 
