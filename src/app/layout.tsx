@@ -18,7 +18,7 @@ const motionScript = `try{if(!matchMedia('(prefers-reduced-motion: reduce)').mat
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html data-scroll-behavior="smooth" lang="fr" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
       <body className={`${geist.className} bg-[#0f0f0f] text-white antialiased`}>
         <Script id="motion-flag" strategy="beforeInteractive">{motionScript}</Script>
         {children}

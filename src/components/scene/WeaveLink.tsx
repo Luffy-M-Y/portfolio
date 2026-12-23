@@ -35,7 +35,14 @@ export function openWeave() {
 }
 
 export function WeaveGate() {
-  useEffect(() => { openWeave(); }, []);
+  useEffect(() => {
+    if (!openWeave() || window.location.hash) return;
+    // Arrivée par un lien : la page s'ouvre tout en haut, sans défilement résiduel.
+    const top = () => window.scrollTo({ top: 0, behavior: "instant" });
+    top();
+    const raf = requestAnimationFrame(top);
+    return () => cancelAnimationFrame(raf);
+  }, []);
   return null;
 }
 
