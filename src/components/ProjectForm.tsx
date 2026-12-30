@@ -1,247 +1,215 @@
 "use client";
-import { useState } from "react";
-import { X, Upload, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { Film, ImagePlus, Plus, Upload, X } from "lucide-react";
+import { Modal, useAdmin } from "@/app/admin/dashboard/ui";
+import { isVideoFile, isYouTube, poster, thumb } from "@/lib/media";
 import { uploadFile } from "@/lib/upload";
 import type { Project } from "./ProjectCard";
 
-type ProjectFormProps = {
-  initial?: Partial<Project>;
-  onSubmit: (data: Partial<Project>) => Promise<void>;
-  onCancel: () => void;
+type Props = {
+  initial?: Project;
+  /** Rend le message d'erreur, ou null si c'est enregistré. */
+  onSubmit: (data: Partial<Project>) => Promise<string | null>;
+  onClose: () => void;
 };
 
-const TECH_SUGGESTIONS = ["Python", "Flask", "HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "PostgreSQL", "Tailwind CSS"];
-
-function isYouTube(url: string) {
-  return url.includes("youtube.com") || url.includes("youtu.be");
-}
-
-function isVideoFile(url: string) {
-  return url.includes("/video/upload/") || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url);
-}
-
+const TECHS = ["Python", "Flask", "HTML5", "CSS3", "JavaScript", "TypeScript", "React", "Next.js", "Node.js", "PostgreSQL", "Tailwind CSS"];
+const IMAGES = "image/jpeg,image/png,image/webp,image/avif,image/gif";
+const VIDEOS = "video/mp4,video/webm,video/quicktime,video/x-m4v";
 const MAX_VIDEO_MB = 100;
 
-export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectFormProps) {
-  const [form, setForm] = useState({
+const send = (file: File) => {
+  const kind = file.type.startsWith("video/") ? "video" : "image";
+  if (kind === "video" && file.size > MAX_VIDEO_MB * 1024 * 1024) return Promise.reject(new Error(`« ${file.name} » dépasse ${MAX_VIDEO_MB} Mo.`));
+  return uploadFile(file, kind);
+};
+const why = (err: unknown) => (err instanceof Error ? err.message : "Envoi échoué. Réessayez.");
+const plus = (list: string[], value: string) => (value.trim() && !list.includes(value.trim()) ? [...list, value.trim()] : list);
+
+export default function ProjectForm({ initial, onSubmit, onClose }: Props) {
+  const { ask } = useAdmin();
+  const [start] = useState(() => ({
     title: initial?.title ?? "",
     description: initial?.description ?? "",
     long_description: initial?.long_description ?? "",
-    technologies: initial?.technologies ?? [] as string[],
+    technologies: initial?.technologies ?? [],
     image_url: initial?.image_url ?? "",
-    media: initial?.media ?? [] as string[],
+    media: initial?.media ?? [],
     github_url: initial?.github_url ?? "",
     demo_url: initial?.demo_url ?? "",
     status: initial?.status ?? "completed",
     type: initial?.type ?? "personal",
-  });
-  const [techInput, setTechInput] = useState("");
-  const [videoInput, setVideoInput] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
+  }));
+  const [form, setForm] = useState(start);
+  const [tech, setTech] = useState("");
+  const [video, setVideo] = useState("");
+  const [sending, setSending] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [fileError, setFileError] = useState("");
+  const [error, setError] = useState("");
+  const asking = useRef(false);
 
-  const addTech = (tech: string) => {
-    const t = tech.trim();
-    if (t && !form.technologies.includes(t)) setForm((f) => ({ ...f, technologies: [...f.technologies, t] }));
-    setTechInput("");
-  };
+  const set = (part: Partial<typeof form>) => setForm((f) => ({ ...f, ...part }));
+  const dirty = !!tech.trim() || !!video.trim() || JSON.stringify(form) !== JSON.stringify(start);
 
-  const uploadToCloudinary = async (file: File): Promise<string> => {
-    const kind = file.type.startsWith("video/") ? "video" : "image";
-    if (kind === "video" && file.size > MAX_VIDEO_MB * 1024 * 1024) {
-      throw new Error(`« ${file.name} » dépasse ${MAX_VIDEO_MB} Mo.`);
+  const close = async () => {
+    if (saving || asking.current) return;
+    if (dirty || sending) {
+      asking.current = true;
+      const leave = await ask({ title: "Quitter sans enregistrer ?", text: "Les changements faits dans cette fiche seront perdus.", action: "Quitter" });
+      asking.current = false;
+      if (!leave) return;
     }
-    return uploadFile(file, kind);
+    onClose();
   };
 
-  const handleCoverImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const sendCover = async (files: FileList | null) => {
+    const file = files?.[0];
     if (!file) return;
-    setUploading(true);
-    setUploadError("");
-    try {
-      const url = await uploadToCloudinary(file);
-      setForm((f) => ({ ...f, image_url: url }));
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Envoi échoué.");
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
+    setFileError("");
+    if (!file.type.startsWith("image/")) return setFileError("La couverture doit être une image.");
+    setSending("cover");
+    try { set({ image_url: await send(file) }); } catch (err) { setFileError(why(err)); }
+    setSending("");
   };
 
-  const handleMediaFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
-    setUploading(true);
-    setUploadError("");
-    const results = await Promise.allSettled(files.map(uploadToCloudinary));
+  const sendMedia = async (files: FileList | null) => {
+    const all = Array.from(files ?? []);
+    if (!all.length) return;
+    setFileError("");
+    setSending(`${all.length} fichier${all.length > 1 ? "s" : ""}`);
+    const results = await Promise.allSettled(all.map(send));
     const urls = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-    if (urls.length) setForm((f) => ({ ...f, media: [...f.media, ...urls] }));
-    if (failed) setUploadError(failed.reason instanceof Error ? failed.reason.message : "Envoi échoué.");
-    setUploading(false);
-    e.target.value = "";
+    const failed = results.find((r) => r.status === "rejected");
+    setForm((f) => ({ ...f, media: [...f.media, ...urls] }));
+    if (failed) setFileError(why(failed.reason));
+    setSending("");
   };
 
+  const addTech = (value: string) => { setForm((f) => ({ ...f, technologies: plus(f.technologies, value) })); setTech(""); };
   const addVideo = () => {
-    const url = videoInput.trim();
-    if (url && !form.media.includes(url)) setForm((f) => ({ ...f, media: [...f.media, url] }));
-    setVideoInput("");
+    if (!video.trim()) return;
+    if (!isYouTube(video.trim())) return setFileError("Ce lien n’est pas une vidéo YouTube. Il doit commencer par https://youtube.com ou https://youtu.be.");
+    setFileError("");
+    setForm((f) => ({ ...f, media: plus(f.media, video) }));
+    setVideo("");
   };
 
-  const removeMedia = (url: string) => setForm((f) => ({ ...f, media: f.media.filter((m) => m !== url) }));
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    await onSubmit(form);
-    setLoading(false);
+    if (video.trim() && !isYouTube(video.trim())) return addVideo();
+    setSaving(true);
+    setError("");
+    // Ce qui est tapé sans avoir cliqué sur « Ajouter » compte aussi.
+    const problem = await onSubmit({ ...form, technologies: plus(form.technologies, tech), media: plus(form.media, video) });
+    if (problem) { setError(problem); setSaving(false); }
   };
 
-  const inputClass = "w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500";
+  const enter = (run: () => void) => (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); run(); } };
+  const drop = (run: (files: FileList) => void) => ({
+    onDragOver: (e: React.DragEvent<HTMLElement>) => { e.preventDefault(); e.currentTarget.dataset.over = "1"; },
+    onDragLeave: (e: React.DragEvent<HTMLElement>) => { delete e.currentTarget.dataset.over; },
+    onDrop: (e: React.DragEvent<HTMLElement>) => { e.preventDefault(); delete e.currentTarget.dataset.over; if (!sending) run(e.dataTransfer.files); },
+  });
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Titre *</label>
-          <input required className={inputClass} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+    <Modal className="drawer" label={initial ? `Modifier ${initial.title}` : "Nouveau projet"} onClose={close}>
+      <form className="sheet" onSubmit={submit}>
+        <header className="sheet__top">
+          <h2>{initial ? "Modifier le projet" : "Nouveau projet"}</h2>
+          <button type="button" className="sheet__x" aria-label="Fermer la fiche" onClick={close}><X /></button>
+        </header>
+
+        <div className="sheet__body">
+          <section>
+            <label className="f"><span>Titre</span><input required maxLength={255} value={form.title} onChange={(e) => set({ title: e.target.value })} /></label>
+            <div className="duo">
+              <fieldset className="f"><legend>Statut</legend>
+                <div className="seg">
+                  {[["completed", "Terminé"], ["in-progress", "En cours"]].map(([v, l]) => <label key={v}><input type="radio" name="status" checked={form.status === v} onChange={() => set({ status: v })} /><span>{l}</span></label>)}
+                </div>
+              </fieldset>
+              <fieldset className="f"><legend>Type</legend>
+                <div className="seg">
+                  {[["personal", "Personnel"], ["academic", "Académique"]].map(([v, l]) => <label key={v}><input type="radio" name="type" checked={form.type === v} onChange={() => set({ type: v })} /><span>{l}</span></label>)}
+                </div>
+              </fieldset>
+            </div>
+            <label className="f"><span>Description courte</span>
+              <textarea required rows={3} maxLength={5000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+              <small>L’accueil en montre les deux premières lignes.</small>
+            </label>
+            <label className="f"><span>Description complète <em>facultatif</em></span><textarea rows={6} maxLength={20000} value={form.long_description} onChange={(e) => set({ long_description: e.target.value })} /></label>
+          </section>
+
+          <section>
+            <h3>Images et vidéos</h3>
+            <div className="f"><span>Couverture</span>
+              <label className="cover" data-full={form.image_url ? "" : undefined} {...drop(sendCover)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {form.image_url ? <img src={thumb(form.image_url, 1000)} alt="Couverture actuelle" /> : <ImagePlus aria-hidden="true" />}
+                <span className="cover__txt">{sending === "cover" ? "Envoi en cours…" : form.image_url ? "Changer l’image" : "Choisir ou déposer une image"}</span>
+                <input type="file" accept={IMAGES} className="sr" disabled={!!sending} onChange={(e) => { sendCover(e.target.files); e.target.value = ""; }} />
+              </label>
+            </div>
+            <div className="f"><span>Galerie du projet</span>
+              <ul className="media">
+                {form.media.map((url, i) => (
+                  <li key={url}>
+                    {isYouTube(url) ? <span className="media__yt"><Film aria-hidden="true" /> YouTube</span>
+                      : isVideoFile(url) ? <><video src={url} poster={poster(url)} muted playsInline preload="none" /><span className="media__tag"><Film aria-hidden="true" /> Vidéo</span></>
+                      // eslint-disable-next-line @next/next/no-img-element
+                      : <img src={thumb(url)} alt={`Image ${i + 1}`} loading="lazy" />}
+                    <button type="button" aria-label={`Retirer le média ${i + 1}`} title="Retirer" onClick={() => set({ media: form.media.filter((m) => m !== url) })}><X /></button>
+                  </li>
+                ))}
+                <li className="media__add">
+                  <label {...drop(sendMedia)}>
+                    <Upload aria-hidden="true" /><span>{sending && sending !== "cover" ? `Envoi de ${sending}…` : "Ajouter des fichiers"}</span>
+                    <input type="file" multiple accept={`${IMAGES},${VIDEOS}`} className="sr" disabled={!!sending} onChange={(e) => { const list = new DataTransfer(); for (const f of e.target.files ?? []) list.items.add(f); e.target.value = ""; sendMedia(list.files); }} />
+                  </label>
+                </li>
+              </ul>
+              <small>Images JPG, PNG, WebP, AVIF ou GIF. Vidéos MP4, WebM ou MOV, {MAX_VIDEO_MB} Mo au plus.</small>
+            </div>
+            <label className="f"><span>Lien YouTube <em>facultatif</em></span>
+              <span className="with"><input inputMode="url" placeholder="https://youtu.be/…" value={video} onChange={(e) => setVideo(e.target.value)} onKeyDown={enter(addVideo)} />
+                <button type="button" className="b b--line" onClick={addVideo}><Plus /> Ajouter</button></span>
+            </label>
+            {fileError && <p role="alert" className="bad">{fileError}</p>}
+          </section>
+
+          <section>
+            <h3>Technologies</h3>
+            {form.technologies.length > 0 && (
+              <ul className="tags">
+                {form.technologies.map((t) => <li key={t}>{t}<button type="button" aria-label={`Retirer ${t}`} onClick={() => set({ technologies: form.technologies.filter((x) => x !== t) })}><X /></button></li>)}
+              </ul>
+            )}
+            <label className="f"><span>Ajouter une technologie</span>
+              <span className="with"><input maxLength={60} value={tech} onChange={(e) => setTech(e.target.value)} onKeyDown={enter(() => addTech(tech))} />
+                <button type="button" className="b b--line" onClick={() => addTech(tech)}><Plus /> Ajouter</button></span>
+            </label>
+            <div className="hints">{TECHS.filter((t) => !form.technologies.includes(t)).map((t) => <button key={t} type="button" onClick={() => addTech(t)}>{t}</button>)}</div>
+          </section>
+
+          <section>
+            <h3>Liens</h3>
+            <div className="duo">
+              <label className="f"><span>GitHub <em>facultatif</em></span><input type="url" placeholder="https://github.com/…" value={form.github_url} onChange={(e) => set({ github_url: e.target.value })} /></label>
+              <label className="f"><span>Site ou démo <em>facultatif</em></span><input type="url" placeholder="https://…" value={form.demo_url} onChange={(e) => set({ demo_url: e.target.value })} /></label>
+            </div>
+          </section>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Type</label>
-            <select className={inputClass} value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}>
-              <option value="personal">Personnel</option>
-              <option value="academic">Académique</option>
-            </select>
+
+        <footer className="sheet__foot">
+          {error && <p role="alert" className="bad">{error}</p>}
+          <div className="acts acts--end">
+            <button type="button" className="b b--line" onClick={close}>Annuler</button>
+            <button className="b" disabled={saving || !!sending || (!!initial && !dirty)}>{saving ? "Enregistrement…" : sending ? "Envoi en cours…" : initial ? "Enregistrer" : "Publier le projet"}</button>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Statut</label>
-            <select className={inputClass} value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}>
-              <option value="completed">Terminé</option>
-              <option value="in-progress">En cours</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Description courte *</label>
-        <textarea required rows={2} className={inputClass} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Description complète</label>
-        <textarea rows={4} className={inputClass} value={form.long_description} onChange={(e) => setForm((f) => ({ ...f, long_description: e.target.value }))} />
-      </div>
-
-      {/* Technologies */}
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Technologies</label>
-        <div className="flex flex-wrap gap-1.5 mb-2">
-          {form.technologies.map((t) => (
-            <span key={t} className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300">
-              {t} <button type="button" onClick={() => setForm((f) => ({ ...f, technologies: f.technologies.filter((x) => x !== t) }))}><X className="w-3 h-3" /></button>
-            </span>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input className={inputClass} placeholder="Ajouter une techno..." value={techInput}
-            onChange={(e) => setTechInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTech(techInput); } }} />
-          <button type="button" onClick={() => addTech(techInput)} className="px-3 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">+</button>
-        </div>
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {TECH_SUGGESTIONS.filter((t) => !form.technologies.includes(t)).map((t) => (
-            <button key={t} type="button" onClick={() => addTech(t)} className="text-xs px-2 py-0.5 rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
-              + {t}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Image de couverture */}
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Image de couverture</label>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 px-3 py-2 text-sm border border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors">
-            <Upload className="w-4 h-4 text-neutral-400" />
-            {uploading ? "Upload..." : "Choisir"}
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" className="hidden" onChange={handleCoverImage} />
-          </label>
-          {form.image_url && <img src={form.image_url} alt="cover" className="h-12 w-20 object-cover rounded-lg" />}
-        </div>
-      </div>
-
-      {/* Médias du projet */}
-      <div>
-        <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Images & vidéos du projet</label>
-
-        {/* Upload images multiples */}
-        <label className="flex items-center gap-2 px-3 py-2 text-sm border border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors mb-2 w-fit">
-          <Upload className="w-4 h-4 text-neutral-400" />
-          {uploading ? "Envoi en cours..." : "Ajouter des images ou vidéos"}
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v" multiple className="hidden" onChange={handleMediaFiles} />
-        </label>
-
-        <p className="text-xs text-neutral-500 mb-2">Vidéos : MP4, WebM ou MOV, {MAX_VIDEO_MB} Mo au plus.</p>
-        {uploadError && <p role="alert" className="text-xs text-red-500 bg-red-50 dark:bg-red-950 px-3 py-2 rounded-lg mb-2">{uploadError}</p>}
-
-        {/* Ajout vidéo YouTube */}
-        <div className="flex gap-2 mb-3">
-          <input className={inputClass} placeholder="URL YouTube (https://youtube.com/...)" value={videoInput}
-            onChange={(e) => setVideoInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addVideo(); } }} />
-          <button type="button" onClick={addVideo} className="flex items-center gap-1 px-3 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shrink-0">
-            <Plus className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Aperçu médias */}
-        {form.media.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
-            {form.media.map((url) => (
-              <div key={url} className="relative group rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700">
-                {isYouTube(url) ? (
-                  <div className="h-20 bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-xs text-neutral-500 px-2 text-center">
-                    🎬 YouTube
-                  </div>
-                ) : isVideoFile(url) ? (
-                  <video src={url} muted playsInline preload="metadata" className="h-20 w-full object-cover bg-black" />
-                ) : (
-                  <img src={url} alt="" className="h-20 w-full object-cover" />
-                )}
-                <button type="button" onClick={() => removeMedia(url)}
-                  className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Lien GitHub</label>
-          <input type="url" className={inputClass} value={form.github_url} onChange={(e) => setForm((f) => ({ ...f, github_url: e.target.value }))} placeholder="https://github.com/..." />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">Lien Démo</label>
-          <input type="url" className={inputClass} value={form.demo_url} onChange={(e) => setForm((f) => ({ ...f, demo_url: e.target.value }))} placeholder="https://..." />
-        </div>
-      </div>
-
-      <div className="flex justify-end gap-3 pt-2">
-        <button type="button" onClick={onCancel} className="px-4 py-2 text-sm text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors">
-          Annuler
-        </button>
-        <button type="submit" disabled={loading || uploading} className="px-5 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors">
-          {loading ? "Enregistrement..." : initial?.id ? "Modifier" : "Ajouter"}
-        </button>
-      </div>
-    </form>
+        </footer>
+      </form>
+    </Modal>
   );
 }
