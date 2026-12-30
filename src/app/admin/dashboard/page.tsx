@@ -414,7 +414,7 @@ export default function DashboardPage() {
                   <div className="flex items-center gap-3 p-3 bg-emerald-50 dark:bg-emerald-950 rounded-xl border border-emerald-200 dark:border-emerald-800">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                     <p className="text-xs text-emerald-700 dark:text-emerald-300 truncate flex-1">CV_Manasse_YAMEOGO.pdf</p>
-                    <a href={cvUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-600 hover:underline shrink-0">Voir</a>
+                    <a href="/cv" target="_blank" rel="noopener noreferrer" className="text-xs text-emerald-600 hover:underline shrink-0">Voir</a>
                     <button onClick={handleCvDelete} className="text-xs text-red-400 hover:text-red-600 shrink-0">Supprimer</button>
                   </div>
                 )}
