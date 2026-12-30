@@ -4,6 +4,20 @@ import { signOut } from "next-auth/react";
 import { Plus, Pencil, Trash2, LogOut, ExternalLink, LayoutDashboard, X, Check, Download } from "lucide-react";
 import ProjectForm from "@/components/ProjectForm";
 import type { Project } from "@/components/ProjectCard";
+import { uploadFile } from "@/lib/upload";
+
+/** Écriture dans l'admin : affiche l'erreur du serveur au lieu de l'ignorer. */
+async function send(url: string, method: "POST" | "PUT" | "DELETE", body?: unknown): Promise<boolean> {
+  const res = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => null);
+  if (res?.ok) return true;
+  if (res?.status === 401) alert("Session expirée : reconnectez-vous, puis recommencez.");
+  else alert((await res?.json().catch(() => null))?.error ?? "Enregistrement impossible.");
+  return false;
+}
 
 type Skill = { id: number; domain: string; name: string; level: string };
 type TimelineItem = { id: number; category: string; title: string; subtitle?: string; year?: string; sort_order: number };
@@ -47,11 +61,10 @@ export default function DashboardPage() {
   useEffect(() => { fetchProjects(); fetchSkills(); fetchTimeline(); fetchSettings(); }, []);
 
   const handleSubmit = async (data: Partial<Project>) => {
-    if (modal.project?.id) {
-      await fetch(`/api/projects/${modal.project.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    } else {
-      await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    }
+    const saved = modal.project?.id
+      ? await send(`/api/projects/${modal.project.id}`, "PUT", data)
+      : await send("/api/projects", "POST", data);
+    if (!saved) return;
     setModal({ open: false });
     fetchProjects();
   };
@@ -59,46 +72,46 @@ export default function DashboardPage() {
   const handleDelete = async (id: number) => {
     if (!confirm("Supprimer ce projet ?")) return;
     setDeleting(id);
-    await fetch(`/api/projects/${id}`, { method: "DELETE" });
+    await send(`/api/projects/${id}`, "DELETE");
     setDeleting(null);
     fetchProjects();
   };
 
   const handleAddSkill = async () => {
     if (!newSkill.name.trim()) return;
-    await fetch("/api/skills", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newSkill) });
+    if (!(await send("/api/skills", "POST", newSkill))) return;
     setNewSkill((s) => ({ ...s, name: "" }));
     fetchSkills();
   };
 
   const handleUpdateSkill = async () => {
     if (!editingSkill) return;
-    await fetch(`/api/skills/${editingSkill.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editingSkill) });
+    if (!(await send(`/api/skills/${editingSkill.id}`, "PUT", editingSkill))) return;
     setEditingSkill(null);
     fetchSkills();
   };
 
   const handleDeleteSkill = async (id: number) => {
-    await fetch(`/api/skills/${id}`, { method: "DELETE" });
+    await send(`/api/skills/${id}`, "DELETE");
     fetchSkills();
   };
 
   const handleAddItem = async () => {
     if (!newItem.title.trim()) return;
-    await fetch("/api/timeline", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newItem) });
+    if (!(await send("/api/timeline", "POST", newItem))) return;
     setNewItem((s) => ({ ...s, title: "", subtitle: "", year: "" }));
     fetchTimeline();
   };
 
   const handleUpdateItem = async () => {
     if (!editingItem) return;
-    await fetch(`/api/timeline/${editingItem.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editingItem) });
+    if (!(await send(`/api/timeline/${editingItem.id}`, "PUT", editingItem))) return;
     setEditingItem(null);
     fetchTimeline();
   };
 
   const handleDeleteItem = async (id: number) => {
-    await fetch(`/api/timeline/${id}`, { method: "DELETE" });
+    await send(`/api/timeline/${id}`, "DELETE");
     fetchTimeline();
   };
 
@@ -106,23 +119,20 @@ export default function DashboardPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setCvUploading(true);
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("upload_preset", "ihtxsrjt");
-    formData.append("public_id", "CV_Manasse_YAMEOGO");
-    formData.append("resource_type", "raw");
-    const res = await fetch("https://api.cloudinary.com/v1_1/injaxhrz/raw/upload", { method: "POST", body: formData });
-    const data = await res.json();
-    const url = data.secure_url;
-    await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "cv_url", value: url }) });
-    setCvUrl(url);
-    setCvUploading(false);
+    try {
+      const url = await uploadFile(file, "cv");
+      if (await send("/api/settings", "POST", { key: "cv_url", value: url })) setCvUrl(url);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Envoi échoué.");
+    } finally {
+      setCvUploading(false);
+      e.target.value = "";
+    }
   };
 
   const handleCvDelete = async () => {
     if (!confirm("Supprimer le CV ?")) return;
-    await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "cv_url", value: "" }) });
-    setCvUrl("");
+    if (await send("/api/settings", "POST", { key: "cv_url", value: "" })) setCvUrl("");
   };
 
   const inputClass = "px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500";
@@ -377,9 +387,9 @@ export default function DashboardPage() {
                 <button onClick={async () => {
                   setSavingSettings(true);
                   await Promise.all([
-                    fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "bio", value: siteSettings.bio }) }),
-                    fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "email", value: siteSettings.email }) }),
-                    fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: "github_url", value: siteSettings.github_url }) }),
+                    send("/api/settings", "POST", { key: "bio", value: siteSettings.bio }),
+                    send("/api/settings", "POST", { key: "email", value: siteSettings.email }),
+                    send("/api/settings", "POST", { key: "github_url", value: siteSettings.github_url }),
                   ]);
                   setSavingSettings(false);
                 }} disabled={savingSettings}

@@ -1,30 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import sql from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { adminOnly, fail } from "@/lib/api";
+import { parseId, parseSkill } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  try {
-    const { id } = await params;
-    const { domain, name, level } = await req.json();
-    const [skill] = await sql`UPDATE skills SET domain = ${domain}, name = ${name}, level = ${level} WHERE id = ${id} RETURNING *`;
-    return NextResponse.json(skill);
-  } catch {
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
+type Context = { params: Promise<{ id: string }> };
+
+export async function PUT(req: NextRequest, { params }: Context) {
+  return adminOnly(async () => {
+    const id = parseId((await params).id);
+    if (!id) return fail("Compétence introuvable", 404);
+    const s = parseSkill(await req.json());
+    const [row] = await sql`UPDATE skills SET domain = ${s.domain}, name = ${s.name}, level = ${s.level} WHERE id = ${id} RETURNING *`;
+    return row ? NextResponse.json(row) : fail("Compétence introuvable", 404);
+  });
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  try {
-    const { id } = await params;
+export async function DELETE(_req: NextRequest, { params }: Context) {
+  return adminOnly(async () => {
+    const id = parseId((await params).id);
+    if (!id) return fail("Compétence introuvable", 404);
     await sql`DELETE FROM skills WHERE id = ${id}`;
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
+  });
 }

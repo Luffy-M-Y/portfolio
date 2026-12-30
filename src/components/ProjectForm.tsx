@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { X, Upload, Plus } from "lucide-react";
+import { uploadFile } from "@/lib/upload";
 import type { Project } from "./ProjectCard";
 
 type ProjectFormProps = {
@@ -51,13 +52,7 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
     if (kind === "video" && file.size > MAX_VIDEO_MB * 1024 * 1024) {
       throw new Error(`« ${file.name} » dépasse ${MAX_VIDEO_MB} Mo.`);
     }
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("upload_preset", "ihtxsrjt");
-    const res = await fetch(`https://api.cloudinary.com/v1_1/injaxhrz/${kind}/upload`, { method: "POST", body: formData });
-    const data = await res.json();
-    if (!res.ok || !data.secure_url) throw new Error(`Envoi de « ${file.name} » refusé par Cloudinary.`);
-    return data.secure_url;
+    return uploadFile(file, kind);
   };
 
   const handleCoverImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -174,7 +169,7 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
           <label className="flex items-center gap-2 px-3 py-2 text-sm border border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors">
             <Upload className="w-4 h-4 text-neutral-400" />
             {uploading ? "Upload..." : "Choisir"}
-            <input type="file" accept="image/*" className="hidden" onChange={handleCoverImage} />
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" className="hidden" onChange={handleCoverImage} />
           </label>
           {form.image_url && <img src={form.image_url} alt="cover" className="h-12 w-20 object-cover rounded-lg" />}
         </div>
@@ -188,7 +183,7 @@ export default function ProjectForm({ initial, onSubmit, onCancel }: ProjectForm
         <label className="flex items-center gap-2 px-3 py-2 text-sm border border-dashed border-neutral-300 dark:border-neutral-600 rounded-lg cursor-pointer hover:border-indigo-400 transition-colors mb-2 w-fit">
           <Upload className="w-4 h-4 text-neutral-400" />
           {uploading ? "Envoi en cours..." : "Ajouter des images ou vidéos"}
-          <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleMediaFiles} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v" multiple className="hidden" onChange={handleMediaFiles} />
         </label>
 
         <p className="text-xs text-neutral-500 mb-2">Vidéos : MP4, WebM ou MOV, {MAX_VIDEO_MB} Mo au plus.</p>
