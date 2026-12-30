@@ -1,20 +1,23 @@
 import { v2 as cloudinary } from "cloudinary";
+import { InvalidInput } from "@/lib/validate";
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+// Le navigateur envoie le fichier directement à Cloudinary, mais seulement avec une signature
+// délivrée ici à l'admin connecté. Elle fixe le dossier et les formats, et expire au bout d'une heure.
+const KINDS = {
+  image: { resource: "image", params: { folder: "portfolio", allowed_formats: "jpg,png,webp,avif,gif" } },
+  video: { resource: "video", params: { folder: "portfolio", allowed_formats: "mp4,webm,mov,m4v" } },
+  cv: { resource: "raw", params: { public_id: "CV_Manasse_YAMEOGO", overwrite: "true", invalidate: "true" } },
+} as const;
 
-export async function uploadImage(base64: string): Promise<string> {
-  if (!process.env.CLOUDINARY_API_SECRET) throw new Error("Variables Cloudinary manquantes");
-  const result = await cloudinary.uploader.upload(base64, {
-    folder: "portfolio",
-  });
-  return result.secure_url;
-}
+export function signUpload(kind: unknown) {
+  if (typeof kind !== "string" || !Object.hasOwn(KINDS, kind)) throw new InvalidInput("Type de fichier inconnu");
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME, key = process.env.CLOUDINARY_API_KEY, secret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloud || !key || !secret) throw new Error("Variables Cloudinary manquantes");
 
-export async function deleteImage(url: string) {
-  const publicId = url.split("/").slice(-2).join("/").replace(/\.[^/.]+$/, "");
-  await cloudinary.uploader.destroy(publicId);
+  const { resource, params } = KINDS[kind as keyof typeof KINDS];
+  const signed = { ...params, timestamp: String(Math.floor(Date.now() / 1000)) };
+  return {
+    url: `https://api.cloudinary.com/v1_1/${cloud}/${resource}/upload`,
+    fields: { ...signed, api_key: key, signature: cloudinary.utils.api_sign_request(signed, secret) },
+  };
 }

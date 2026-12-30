@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import sql from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { adminOnly } from "@/lib/api";
+import { parseSetting } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -15,13 +16,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  try {
-    const { key, value } = await req.json();
+  return adminOnly(async () => {
+    const { key, value } = parseSetting(await req.json());
     await sql`INSERT INTO settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = ${value}`;
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-  }
+  });
 }

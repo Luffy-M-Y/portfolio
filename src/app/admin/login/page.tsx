@@ -20,7 +20,7 @@ export default function LoginPage() {
     if (res?.ok && !res.error) {
       router.push("/admin/dashboard");
     } else {
-      setError("Email ou mot de passe incorrect.");
+      setError(res?.code === "trop-de-tentatives" ? "Trop de tentatives. Réessayez dans 15 minutes." : "Email ou mot de passe incorrect.");
       setLoading(false);
     }
   };
