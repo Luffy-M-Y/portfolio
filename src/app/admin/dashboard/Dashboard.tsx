@@ -42,7 +42,7 @@ export default function Dashboard(initial: Data) {
         <aside className="side">
           <a className="side__brand" href="#/projets" aria-label="M-Y_DIG, admin">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" width={36} height={36} />
+            <img src="/icon.svg" alt="" width={44} height={44} />
             <span>M-Y_DIG</span>
           </a>
           <nav className="side__nav" aria-label="Sections">

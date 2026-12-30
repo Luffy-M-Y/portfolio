@@ -3,6 +3,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import WovenName from "./WovenName";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -29,7 +30,7 @@ export default function LoginPage() {
         <Link href="/" className="login__back"><ArrowLeft /> Retour au site</Link>
         <form className="login__form" onSubmit={submit}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" width={56} height={56} />
+          <img src="/icon.svg" alt="M-Y_DIG" width={84} height={84} />
           <h1>Votre atelier</h1>
           <p className="mute">Connectez-vous pour gérer votre portfolio.</p>
           <label className="f"><span>E-mail</span><input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
@@ -43,9 +44,7 @@ export default function LoginPage() {
           <button className="b b--full" disabled={loading}>{loading ? "Connexion…" : "Se connecter"}</button>
         </form>
       </div>
-      <div className="login__cloth" aria-hidden="true">
-        {Array.from({ length: 9 }, (_, i) => <span key={i} className="tissu" style={{ "--i": i } as React.CSSProperties}><i /></span>)}
-      </div>
+      <WovenName />
     </div>
   );
 }
