@@ -11,7 +11,8 @@ const KINDS = {
 
 export function signUpload(kind: unknown) {
   if (typeof kind !== "string" || !Object.hasOwn(KINDS, kind)) throw new InvalidInput("Type de fichier inconnu");
-  const cloud = process.env.CLOUDINARY_CLOUD_NAME, key = process.env.CLOUDINARY_API_KEY, secret = process.env.CLOUDINARY_API_SECRET;
+  // Un espace collé par erreur avec la clé suffit à rendre la signature fausse.
+  const cloud = process.env.CLOUDINARY_CLOUD_NAME?.trim(), key = process.env.CLOUDINARY_API_KEY?.trim(), secret = process.env.CLOUDINARY_API_SECRET?.trim();
   if (!cloud || !key || !secret) throw new Error("Variables Cloudinary manquantes");
 
   const { resource, params } = KINDS[kind as keyof typeof KINDS];
