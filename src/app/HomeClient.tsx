@@ -168,7 +168,7 @@ function Contact({ email, github, cv }: { email: string; github: string; cv?: st
       <div className="acts">
         <button type="button" className="btn" onClick={copy} aria-live="polite">{copied ? "Adresse copiée" : "Copier l'adresse"}</button>
         <a href={github} target="_blank" rel="noopener noreferrer" className="btn btn--line">GitHub <Icon d={OUT} /></a>
-        {cv && <a href={cv} target="_blank" rel="noopener noreferrer" className="btn btn--line">Mon CV <Icon d={OUT} /></a>}
+        {cv && <a href="/cv" target="_blank" rel="noopener noreferrer" className="btn btn--line">Mon CV <Icon d={OUT} /></a>}
       </div>
     </div>
   );
